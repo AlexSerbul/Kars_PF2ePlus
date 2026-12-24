@@ -263,8 +263,13 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     })
   }
   async function act(p,sender) {
-    requireThat(ready() && vault.active() && p.scene===canvas.scene.id && connected(sender))
-    if (p.op==='sync') return sync(sender)
+    const current=ready() && vault.active() && p.scene===canvas.scene.id && connected(sender)
+    // Background refreshes may outlive their scene while queued. No user prompt was attempted.
+    if (p.op==='sync') {
+      if (current) sync(sender)
+      return
+    }
+    requireThat(current)
     if (p.op==='begin') return begin(p,sender)
     const r=get(p.id)
     requireThat(r && r.scene===p.scene && r.revision===p.revision)
