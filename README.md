@@ -1,12 +1,14 @@
-# Kars PF2e Plus · 0.1.4
+# Kars PF2e Plus · 0.1.6
 
-For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Live checks used Foundry 14.371 and PF2e 8.7.2. The optional integration was tested with Kars 3D Support 0.4.7.
+For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Kars 3D Support is optional.
 
 Use a dedicated GM browser profile. This prototype keeps private data in the original GM browser and stores only opaque generation values in Foundry world settings. A missing profile blocks edits and can restrict player visibility. Do not use a shared GM and player profile. See [storage and privacy](DETECTION.md).
 
 With the disposable instance stopped, back up its world and prior module folders outside Data. Extract the test archives into Data/modules, enable both modules in a PF2e world and reload. For standalone testing enable Plus alone. To roll back, stop the instance and restore the previous world and module folders.
 
 ## Features
+
+- [Sheet and inline templates](ADAPTER.md#sheet-and-inline-areas-in-016) use the existing PF2e placement controls in 3D Play when Support offers the area API. Expand the spell row to preview its area without casting. Select an owned caster for a journal link. Native 2D controls remain available without Support.
 
 - Bind **Fear actions** for [Scare to Death, Demoralize and Disturbing Knowledge](FEAR.md). The acting player rolls and activates the result. The target controller handles a required save.
 

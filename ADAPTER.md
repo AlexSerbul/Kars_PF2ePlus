@@ -12,6 +12,7 @@ The adapter operates on the caller's local Token placeables. Keep ownership, vis
 | HUD | maxActions, iconImage, iconRank, hp, cover, icons, iconTitle, signature, editHP, budget, changeBudget | Turn lookup, form parsing, bar rounding, placement, flags and refresh |
 | Travel | modeLabels, repeatable, mobile, speed, limit, rate, provokes, triggerFeet | Distances, interpolation, action splitting, markers, persisted travel and recovery |
 | Spells | templateSelector and template | Click handling, ownership, aiming, geometry, target recording and persistence |
+| Sheet and inline areas | Resolve the owning token, row, rank and dimensions, then validate on demand | Accept or decline a single placement request, select targets and persist only on confirmation |
 
 `attach(token, {body, allowed, clear, center, distance, flankGeometry, tolerance, id})` returns a cleanup function. PF2e continues to evaluate team, traits, Gang Up and Off-Guard. Call cleanup when leaving 3D or replacing a token.
 
@@ -30,3 +31,13 @@ Support 0.4.5 adds a GM-only cached sight read. The provider may subtract identi
 ## Optional 0.1.3 door menu
 
 Support 0.4.7 calls `rules.doorMenu({open, token, confirm})` for a valid right-click. Return true synchronously to display the menu. The boolean describes the current door state. The provider receives an owned placeable, no door identity or private metadata. Call `await confirm()` only for an explicit Open or Close. It returns false for a blocked or superseded request. True means the GM published the change or a player submitted it. It cannot guarantee player approval. No new control is registered in the 3D HUD.
+
+## Sheet and inline areas in 0.1.6
+
+In Play, expand a spell on an owned creature's sheet and use its existing placement button. The button uses the spellcasting entry and that row's rank. PF2e still handles Cast, variant selection, damage, saves and sending a spell to Chat. Template placement does not spend a slot or post a card. For linked duplicates, select the intended caster. A sheet or message bound to a particular token takes precedence.
+
+The same bridge supports enriched PF2e area links in descriptions, Chat and journals. Select one owned token when a link has no actor. Support handles aiming, preview, cancellation, placement and removal. For a cylinder, square or ring with no vertical extent, set the height in the 3D panel before confirming. This workflow requests a token area. It never creates a native Region on the user's behalf.
+
+Plus checks the optional v1 Support API at click time. It requires `playing`, checks `supportsArea(spec)` if offered, and cancels the native click only when `beginArea(token, spec, validate)` returns true synchronously. Older Support, native 2D, Build, an unavailable source or an unsupported request retain the native click. No selector is added to Cast or to Chat's existing spell button.
+
+All dimensions are resolved feet. The request contains only `kind`, `size` and applicable `range`, `width`, `innerRadius` or `height`. Size means radius for circular areas, length for cones and lines, and side for squares and cubes. PF2e inline rings measure to the center of a band. Plus converts the native pixel half-width to inner and outer radii. The outer radius is size. No height is fabricated. Support must recheck Play, scene, ownership and the supplied synchronous validator at start and commit. It must cancel stale requests without switching to native placement mid-preview.

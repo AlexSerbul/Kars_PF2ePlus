@@ -8,6 +8,7 @@ import {requestCover} from './cover.mjs'
 import {adapter as base} from './adapter.mjs'
 import {createEvents} from './events.mjs'
 import {createReview} from './review.mjs'
+import {bindAreas} from './sheet.mjs'
 
 const id = 'kars-pf2e-plus'
 Hooks.once('init', () => {
@@ -50,6 +51,10 @@ Hooks.once('init', () => {
     }
   })
   Hooks.once('ready', () => {
+    if (provider && globalThis.document) {
+      bindAreas(document,provider)
+      Hooks.on('openDetachedWindow',(_app,win) => bindAreas(win.document,provider))
+    }
     manager.sync()
     mask.install()
     prompts.install()
