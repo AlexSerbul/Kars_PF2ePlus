@@ -1,4 +1,5 @@
 import {moduleId} from './vault.mjs'
+import {absence} from './absence.mjs'
 import {restriction, empty, pairKey} from './detection.mjs'
 
 const channel = 'module.' + moduleId
@@ -30,10 +31,14 @@ export function access(game, store, support) {
   const pending = new Map(), grants = new Map(), receipts = new Map(), subscriptions = new Map()
   let stamp, staged, queued = false
   const refresh = () => support()?.refresh?.()
-  const snapshot = () => JSON.stringify([game.world.id,game.user.id,game.users?.activeGM?.id,
+  const display = absence(game,store,refresh)
+  let authority
+  const snapshot = (gm = game.users?.activeGM?.id) => JSON.stringify([game.world.id,game.user.id,game.user.role,gm,
     globalThis.canvas?.scene?.id,store.head()])
   const post = (id, packet) => game.socket.emit(channel,packet,{recipients:[id]})
   function invalidate() {
+    display.reconcile(authority && stamp===snapshot(authority) ? grants : null)
+    authority = null
     pending.clear()
     receipts.clear()
     staged = null
@@ -47,6 +52,7 @@ export function access(game, store, support) {
       const board = globalThis.canvas, gm = game.users?.activeGM
       if (game.user.isGM) { store.current(); return }
       if (!gm || !board?.ready || !game.socket?.connected) return
+      authority = gm.id
       stamp = snapshot()
       const all = board.tokens.placeables.filter(t => live(t) && t.isVisible)
       for (const a of all.filter(t => owner(t,game.user))) {
@@ -111,19 +117,24 @@ export function access(game, store, support) {
       const data = store.current()
       return data ? code(restriction(data.pairs[pairKey(a,b)] ?? empty)) : '0'
     }
-    if (!game.socket.connected || !a.isOwner || !b.isVisible || stamp !== snapshot()) return '0'
+    if (!game.socket.connected || !a.isOwner || !b.isVisible) return '0'
+    if (!game.users.activeGM) return display.display(a,b)
+    if (stamp !== snapshot()) return '0'
     return grants.get(a)?.get(b) ?? '0'
   }
   function install() {
     game.socket?.on?.(channel,receive)
-    game.socket?.on?.('disconnect',invalidate)
+    game.socket?.on?.('disconnect',()=>{display.reset();invalidate()})
     game.socket?.on?.('connect',invalidate)
     if (store.active() && game.users) for (const u of game.users) {
       if (u.active && !u.isGM) post(u.id,{type:'ready',generation:store.head()})
     }
-    for (const event of ['canvasReady','canvasTearDown','userConnected','createToken','deleteToken']) Hooks.on(event,invalidate)
-    Hooks.on('updateActor',(_doc,change) => { if ('ownership' in change) invalidate() })
-    Hooks.on('updateToken',(_doc,change) => {
+    for (const event of ['canvasReady','userConnected','createToken']) Hooks.on(event,invalidate)
+    Hooks.on('canvasTearDown',()=>{display.reset();invalidate()})
+    Hooks.on('deleteToken',doc=>{display.revoke(doc);invalidate()})
+    Hooks.on('updateActor',(doc,change) => { if ('ownership' in change) {display.revoke(doc);invalidate()} })
+    Hooks.on('updateToken',(doc,change) => {
+      if (['actorId','actorLink','hidden'].some(k => k in change) || change.delta?.ownership) display.revoke(doc)
       if (['actorId','actorLink','hidden','delta'].some(k => k in change)) invalidate()
     })
     Hooks.on('updateUser',(_doc,change) => {if ('role' in change || 'active' in change) invalidate()})
