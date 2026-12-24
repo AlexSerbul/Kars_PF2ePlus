@@ -1,4 +1,4 @@
-// v1. Optional Plus provider. No imports, listeners, or initialization.
+import {coverAdvice, nativeCover} from './cover.mjs'
 function supported(game = globalThis.game) {
   const generation = game?.release?.generation ?? Number(game?.version?.split('.')[0])
   const system = game?.system
@@ -126,7 +126,7 @@ export const adapter = Object.freeze({
   triggerFeet: 5,
   speed: (t, mode) => t?.actor?.system.movement?.speeds?.[mode === 'fly' ? 'fly' : 'land']?.value ?? 0,
   rate: (mode, ascending, verticalDescent) => mode !== 'fly' ? 1 : ascending ? 2 : verticalDescent ? 0.5 : 1,
-  cover: t => t.actor.system.attributes?.ac?.modifiers?.find(m => m.enabled && /cover/.test(m.slug)),
+  cover: nativeCover, coverAdvice,
   signature: t => ['condition','effect'].flatMap(type => (t.actor.itemTypes[type] ?? [])
     .map(i => [i.id, i._stats?.modifiedTime, i.active, i.isExpired, i.badge?.value])),
   budget: (stored, turn) => stored?.turn === turn ? stored : {turn, actions: 3, reaction: true},

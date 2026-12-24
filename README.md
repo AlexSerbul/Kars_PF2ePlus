@@ -1,25 +1,28 @@
-# Kars PF2e Plus
+# Kars PF2e Plus · 0.1.4
 
-Kars PF2e Plus provides a local, permission-filtered Chat event API for Foundry VTT and an optional rules adapter for [Kars 3D Support](https://github.com/AlexSerbul/Kars_3D_Support).
+For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Live checks used Foundry 14.371 and PF2e 8.7.2. The optional integration was tested with Kars 3D Support 0.4.7.
 
-## Install
+Use a dedicated GM browser profile. This prototype keeps private data in the original GM browser and stores only opaque generation values in Foundry world settings. A missing profile blocks edits and can restrict player visibility. Do not use a shared GM and player profile. See [storage and privacy](DETECTION.md).
 
-In Foundry Setup, open Add-on Modules, choose Install Module and paste the [latest manifest URL](https://github.com/AlexSerbul/Kars_PF2ePlus/releases/latest/download/module.json).
+With the disposable instance stopped, back up its world and prior module folders outside Data. Extract the test archives into Data/modules, enable both modules in a PF2e world and reload. For standalone testing enable Plus alone. To roll back, stop the instance and restore the previous world and module folders.
 
-```text
-https://github.com/AlexSerbul/Kars_PF2ePlus/releases/latest/download/module.json
-```
+## Features
 
-Enable Kars PF2e Plus in Manage Modules and reload the world. Version 0.1.0 requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Live tests used Foundry 14.371 and PF2e 8.7.2. Other builds have not been tested live.
+- Bind **Fear actions** for [Scare to Death, Demoralize and Disturbing Knowledge](FEAR.md). The acting player rolls and activates the result. The target controller handles a required save.
+
+- [Directional detection](DETECTION.md) provides separate observer decisions, a GM review dialog, persistent overrides and revision-checked corrections. It reuses authorized 3D sight and never changes native 2D visibility.
+- [Hide, Seek and Sneak](STEALTH.md) use existing native checks and explicit GM decisions. Advisory Sneak marks can differ from the current tracker.
+- [Decision records](DECISIONS.md) cover owner claims, failures, retry, rerolls and per-source reversals. Consumers initiate each step.
+- [Stealth and decision controls](INTERFACE.md) extend native Chat, offer GM review and add optional action and 3D door menus.
 
 ## What it does
 
 - Standalone, Plus observes authorized Chat messages and exposes their current state, replay and a minimal active-GM roll cue through [events API v1](API.md). No other Kars module is required.
-- With [3D Support 0.4.3](https://github.com/AlexSerbul/Kars_3D_Support/releases/tag/v0.4.3), Plus provides PF2e statistics, conditions, HP controls, action and reaction eligibility, movement costs, melee integration and native spell template placement. The 3D runtime handles rendering and geometry. See the [adapter contract](ADAPTER.md).
+- With 3D Support 0.4.7, Plus provides PF2e statistics, conditions, HP controls, action and reaction eligibility, movement costs, melee integration and native spell template placement. The 3D runtime handles rendering and geometry. See the [adapter contract](ADAPTER.md).
 - Rolls, saves, damage application, undo and access control remain native. Plus adds no automatic casting, playback or archiving. Existing actions still use native documents and established Support flags.
 
 Disable Plus and reload to return to generic 3D. Native sheets and Chat remain available. Older Support 0.4.2 has its own PF2e logic. Plus does not install a second set of overrides there.
 
 ## Checks
 
-Run `node --test` with Node 22+ in a source checkout. No package installation or network access is required. See [verification and known limitations](VERIFICATION.md).
+Run `node --test` with Node 22+ in a source checkout. No package installation or network access is required.

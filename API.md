@@ -49,3 +49,40 @@ One listener per native create, update and delete Chat hook. The local message c
 ## 3D consumer
 
 See [adapter v1](ADAPTER.md). In setup Plus offers the optional provider to Support's version 1 registration method. Legacy Support without that method keeps its own behavior. No hard module dependency in either direction. Adapter input and native document return values are for local UI code with its own authorization checks. They are never event payloads.
+
+## On-demand cover · API v1, Plus 0.1.1 with Support 0.4.4
+
+After ready, an explicit check or attack preview can request one direction using current Token placeables. A visible observer-relative HUD calls the same advisory logic. No roll hook, automatic modifier or extra player message is installed.
+
+```js
+const plus = game.modules.get('kars-pf2e-plus')
+const observer = canvas.tokens.controlled[0]
+const target = [...game.user.targets][0]
+const advice = plus?.active && plus.api?.version === 1
+  ? plus.api.cover?.(observer, target)
+  : null
+if (advice) console.log(advice.detail)
+```
+
+The call is synchronous. It returns null if Support is missing or incompatible, the 3D board is inactive, either placeable is stale or hidden, the observer lacks authorization, the tokens are identical or a required sight result is pending. Try again only on a subsequent user request. A null result does not mean clear sight. Chat events work independently.
+
+| Field | Meaning |
+|---|---|
+| suggested | Geometric grade from the single best eye, before GM rulings |
+| grade | Current grade after the directional GM ruling. Empty string means no cover. Blocked means below the sight threshold. |
+| bonus | Nominal circumstance bonus for that grade. None 0, Lesser 1, Standard 2, Greater 4, Blocked null. Never add this value to native AC. |
+| ruling | null for automatic grading, empty string for explicit GM choice of no cover, otherwise Lesser, Standard or Greater |
+| nativeBonus | Recognized enabled PF2e cover modifier, limited to GM or target owner, otherwise null. Never a defense total. |
+| sees, visible, total, effect | Sight threshold, exact sample counts and independent physical line of effect. A GM grade does not grant detection. |
+| creature | At least one eligible creature individually obstructed half or more of the samples. No identities or silhouettes. |
+| detail | Local HUD text, including any GM ruling and the native modifier when permitted |
+
+Grading uses the visible fraction without rounding. Below 10% is Blocked. From 10% through 20% is Greater, above 20% through 60% is Standard and above 60% through 80% is Lesser. Above 80%, a qualifying intervening creature gives Lesser. Otherwise the target has no cover. Obstruction from multiple creatures is never pooled.
+
+The result is a frozen local snapshot. Do not persist or broadcast it. Do not assume a previous answer remains valid on the next action. Support owns the only geometric cache, scoped to the local viewer, scene and ordered pair. It reuses sight records from the active observer when available. Only a demand can trigger a missing calculation. Camera motion does not change world geometry.
+
+Support bounds the cache to 256 pairs. A move, size or elevation change, insertion or removal evicts endpoints and sightlines crossed by the previous, swept or new body. A real recipe edit, a door change or scene switch clears scene results. A revision increment with unchanged geometry preserves unrelated pairs. GM rulings and active native modifiers are read separately on each demand. See the local Support API's performance().cover counters for hits, calculations, sight reuse, sight calculations, candidate tests, invalidations, resets and entries.
+
+## Detection and review
+
+The existing v1 entry points remain available. Read [detection](DETECTION.md), [native check review](STEALTH.md) and [decision records](DECISIONS.md) for the additional versioned interfaces. The advisory extension requires Support 0.4.6 or later. The earlier on-demand cover contract remains unchanged. A live Sneak binding also holds its native Chat card until the GM closes the binding.
