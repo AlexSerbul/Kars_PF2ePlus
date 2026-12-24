@@ -34,21 +34,29 @@ function range(spec, spell) {
   return spec
 }
 
-export function rowSpell(actor, row) {
+const spellRow = '.spell-list li.spell[data-entry-id][data-item-id][data-cast-rank]'
+
+function rowCast(actor, row) {
   const {entryId, itemId, slotId, groupId} = row
   const castRank = Number(row.castRank)
   if (!Number.isInteger(castRank) || castRank < 1 || castRank > 10) return null
   const book = actor?.spellcasting?.collections?.get(entryId)
   const spell = book?.get(itemId)
   if (!spell?.isOfType('spell') || spell.actor !== actor || spell.isOwner === false ||
-      castRank < spell.baseRank || spell.hasVariants || spell.system.traits?.value?.includes('aura')) return null
+      castRank < spell.baseRank) return null
   // Prepared spells may occupy several rows or be reassigned before confirmation.
   if (book.entry?.isPrepared && !book.entry.isFlexible && slotId != null) {
     const group = groupId === 'cantrips' ? 0 : Number(groupId ?? castRank)
     const slot = book.entry.system.slots['slot' + group]?.prepared?.[slotId]
     if (slot?.id !== itemId) return null
   }
-  const item = spell.loadVariant({castRank, entryId}) ?? spell
+  return {spell, item:spell.loadVariant({castRank, entryId}) ?? spell}
+}
+
+export function rowSpell(actor, row) {
+  const cast = rowCast(actor, row)
+  if (!cast || cast.spell.hasVariants || cast.spell.system.traits?.value?.includes('aura')) return null
+  const {item,spell} = cast
   const area = item.system.area
   if (!area || item.system.traits?.value?.includes('aura')) return null
   const spec = dimensions({...area, distance:area.value}, canvas.dimensions?.size)
@@ -82,7 +90,7 @@ function source(actor, doc) {
 }
 
 function sheetRequest(button, app) {
-  const row = button.closest('.spell-list li.spell[data-entry-id][data-item-id][data-cast-rank]')
+  const row = button.closest(spellRow)
   const actor = app?.actor
   if (!row || !actor?.isOwner || app.isEditable === false) return null
   const data = {...row.dataset}
@@ -106,14 +114,36 @@ function inlineRequest(link, app) {
   if (!readable()) return null
   const sheet = app?.document ?? app?.actor
   const owner = sheet?.documentName === 'Actor' ? sheet : null
-  const iid = link.closest('[data-item-id]')?.dataset.itemId
+  const row = owner && link.closest(spellRow)
+  const data = row && {...row.dataset}
+  const iid = data?.itemId ?? link.closest('[data-item-id]')?.dataset.itemId
   const uuid = link.dataset.itemUuid
   const item = uuid ? resolveItem(uuid) :
     sheet?.documentName === 'Item' ? sheet : owner?.items.get(iid) ?? msg?.item
   if (uuid && item?.documentName !== 'Item') return null
   const actor = item?.actor ?? msg?.actor ?? owner
   if ((owner && actor !== owner) || (msg?.actor && actor !== msg.actor)) return null
-  if (item?.isOfType?.('spell')) range(spec, item)
+  // An enriched link can carry the base UUID even when its spell was heightened
+  // or a variant was selected. Only inherit range from the same native source.
+  const readRange = () => {
+    if (data) {
+      const cast = rowCast(owner,data)
+      if (!cast || (item && cast.spell !== item)) return null
+      return range({},cast.item)
+    }
+    if (!item?.isOfType?.('spell')) return {}
+    const cast = msg?.item
+    const same = cast && (cast === item || cast.original === item ||
+      (cast.actor === item.actor && cast.uuid && cast.uuid === item.uuid))
+    return range({},same ? cast : item)
+  }
+  const limit = readRange()
+  if (!limit) return null
+  Object.assign(spec,limit)
+  const sameRange = () => {
+    const now = readRange()
+    return now !== null && now.range === limit.range
+  }
   const token = msg?.token ?? app?.token ?? actor?.token
   if ((msg?.speaker?.token && !msg.token) || (msg?.speaker?.actor && !msg.actor)) return null
   const visible = () => sheet?.visible !== false && item?.visible !== false
@@ -123,7 +153,7 @@ function inlineRequest(link, app) {
   return {actor, doc:token, item, spec, current:() => readable() && visible() &&
     msg?._stats?.modifiedTime === version && (!uuid || resolveItem(uuid) === item) &&
     (!parent || parent.items.get(item.id) === item) &&
-    (!owner || !iid || uuid || owner.items.get(iid) === item)}
+    (!owner || !iid || uuid || owner.items.get(iid) === item) && sameRange()}
 }
 
 export function startArea(api, request) {

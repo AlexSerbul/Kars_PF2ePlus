@@ -201,3 +201,30 @@ test('inline journal needs exactly one selected owner, item UUID resolves before
   assert.equal(calls[1].validate(),false)
   assert.equal(click({...link,itemUuid:'Actor.a.Item.s'}),0)
 })
+
+test('inline spell row keeps the resolved link size and the heightened range, then rechecks its slot',()=>{
+  const {spell,slot,book,row,click,calls}=fixture()
+  const link={type:'burst',distance:'10',itemUuid:'Actor.a.Item.s'}
+  globalThis.fromUuidSync=()=>spell
+  book.entry.system.slots.slot5={prepared:[slot]}
+  row.castRank='5'
+  assert.equal(click(link),1)
+  assert.deepEqual(calls[0].spec,{kind:'burst',size:10,range:750})
+  slot.id='different-spell'
+  assert.equal(calls[0].validate(),false)
+  assert.equal(click(link),0)
+})
+
+test('inline Chat keeps native cast variant range when UUID points at original spell',()=>{
+  const {spell,t,actor,click,calls}=fixture()
+  const link={type:'line',width:'10',distance:'30',itemUuid:'Actor.a.Item.s'}
+  globalThis.fromUuidSync=()=>spell
+  const msg={actor,token:t.document,visible:true,isContentVisible:true,
+    get item(){return {...spell,original:spell,range:{max:120}}}}
+  game.messages.set('cast',msg)
+  assert.equal(click(link,'cast'),1)
+  assert.deepEqual(calls[0].spec,{kind:'line',size:30,width:10,range:120})
+  assert.equal(calls[0].validate(),true)
+  game.messages.delete('cast')
+  assert.equal(calls[0].validate(),false)
+})
