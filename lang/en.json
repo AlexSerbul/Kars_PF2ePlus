@@ -145,7 +145,7 @@
     "closed": "Closed",
     "openDoor": "Open the door",
     "closeDoor": "Close the door",
-    "staleDoor": "The doorway is no longer available. Check position and try again.",
+    "staleDoor": "Door action canceled or unavailable.",
     "decisions": "Decisions",
     "claim": "Claim request",
     "offer": "Send to owner",
