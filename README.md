@@ -1,4 +1,4 @@
-# Kars PF2e Plus · 0.1.6
+# Kars PF2e Plus · 0.1.7
 
 For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Kars 3D Support is optional.
 
@@ -7,6 +7,9 @@ Use a dedicated GM browser profile. This prototype keeps private data in the ori
 With the disposable instance stopped, back up its world and prior module folders outside Data. Extract the test archives into Data/modules, enable both modules in a PF2e world and reload. For standalone testing enable Plus alone. To roll back, stop the instance and restore the previous world and module folders.
 
 ## Features
+
+- With 3D Support 0.4.22, drag **Spell Effect: Haste** from Chat onto an owned miniature. PF2e grants Quickened for the effect's duration. Dropping the separate Quickened link applies the condition directly. Use one link for the intended result.
+- Public attack rolls turn the attacking miniature toward its visible target in Play, including on a miss. 3D token distances round to the nearest foot, with half feet rounded up. See [3D interactions](ADAPTER.md#3d-interactions-in-017).
 
 - [Sheet and inline templates](ADAPTER.md#sheet-and-inline-areas-in-016) use the existing PF2e placement controls in 3D Play when Support offers the area API. Expand the spell row to preview its area without casting. Select an owned caster for a journal link. Native 2D controls remain available without Support.
 

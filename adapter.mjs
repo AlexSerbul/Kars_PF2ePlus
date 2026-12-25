@@ -9,10 +9,79 @@ function supported(game = globalThis.game) {
 const condition = (t, slug) => !!t?.actor?.hasCondition?.(slug)
 const hp = t => t.actor.system.attributes?.hp
 
+// PF2e keeps temporary granted conditions outside the embedded item collection.
+// Follow their grants locally so a private parent cannot disclose its child.
+function displayable(t, item) {
+  const gm = globalThis.game?.user?.isGM
+  const {actor} = t
+  let seen
+  while (item) {
+    if (item.active === false || item.isExpired) return false
+    if (!gm && (item.isIdentified === false || item.system.unidentified)) return false
+    if (!t.isOwner && (item.visible === false || item.system.tokenIcon?.show === false)) return false
+    const id = item.system.references?.parent?.id ?? item.flags?.pf2e?.grantedBy?.id
+    if (!id) return true
+    seen ??= new Set()
+    if (seen.has(id)) return false
+    seen.add(id)
+    item = actor.items?.get?.(id) ?? actor.conditions?.get?.(id)
+  }
+  return false
+}
+
 function icons(t, type) {
-  return (t.actor.itemTypes[type] ?? []).filter(item =>
-    item.active !== false && !item.isExpired &&
-    (t.isOwner || (item.isIdentified !== false && !item.system.unidentified && item.system.tokenIcon?.show !== false)))
+  const active = type === 'condition' ? t.actor.conditions?.active : null
+  return (active ?? t.actor.itemTypes[type] ?? []).filter(item => displayable(t,item))
+}
+
+// 3D has already picked the pawn. Replaying dropCanvasData would pick again
+// in the native projection and may dispatch to an overlapping token instead.
+async function dropItem(t, data, modifiers, valid) {
+  if (!supported() || data?.type !== 'Item' || typeof data.uuid !== 'string' ||
+      !data.uuid || data.data != null || typeof valid !== 'function') return false
+  const actor = t?.actor, scene = canvas.scene, user = game.user
+  const current = () => canvas.ready && scene && scene === canvas.scene &&
+    t?.document?.parent === scene && canvas.tokens.get(t.id) === t &&
+    t.actor === actor && t.isOwner && actor?.isOwner && !t.document.hidden &&
+    t.isVisible !== false && game.user === user && game.socket?.connected !== false &&
+    actor.canUserModify(user,'update') && valid() === true
+  if (!current()) return false
+  const payload = JSON.stringify(data)
+  const item = await foundry.utils.fromUuid(data.uuid, {strict:false})
+  if (item?.documentName !== 'Item' || !['condition','effect'].includes(item.type) ||
+      item.visible === false || !current()) return false
+  const sheet = actor.sheet
+  if (!sheet || sheet.actor !== actor) return false
+  const dataTransfer = new DataTransfer()
+  dataTransfer.setData('text/plain',payload)
+  const event = new DragEvent('drop',{dataTransfer,
+    altKey:!!modifiers?.altKey,shiftKey:!!modifiers?.shiftKey})
+  if (typeof sheet.handleDrop === 'function') await sheet.handleDrop(JSON.parse(payload),event)
+  else if (typeof sheet._onDrop === 'function') await sheet._onDrop(event)
+  else return false
+  return true
+}
+
+// The event manager only calls this for a new public roll. Resolve the
+// particular tokens recorded by PF2e, independent of each viewer's targets.
+function faceAttack(doc, provider) {
+  if (!provider?.playing || typeof provider.faceTarget !== 'function' ||
+      !doc.isCheckRoll || doc.isReroll || doc.rolls?.length !== 1) return
+  const context = doc.flags.pf2e.context, roll = doc.rolls[0]
+  if (context.messageMode !== 'public' || context.secret || context.isReroll ||
+      context.traits?.includes?.('secret') || !roll._evaluated ||
+      roll.options?.isReroll || roll.options?.type !== context.type) return
+  const from = doc.token, to = doc.target?.token
+  if (!canvas.ready || !canvas.scene || !from || !to || from === to ||
+      from.parent !== canvas.scene || to.parent !== canvas.scene ||
+      from.hidden || to.hidden || from.isSecret || to.isSecret ||
+      from.disposition === CONST.TOKEN_DISPOSITIONS.SECRET || to.disposition === CONST.TOKEN_DISPOSITIONS.SECRET ||
+      !from.object?.isVisible || !to.object?.isVisible ||
+      (context.token && context.token !== from.id) ||
+      (context.origin?.token && context.origin.token !== from.uuid) ||
+      context.target?.token !== to.uuid || context.target.actor !== to.actor?.uuid ||
+      !doc.author || !from.actor?.testUserPermission(doc.author,'OWNER')) return
+  provider.faceTarget(from.object,to.object)
 }
 
 function iconTitle(item) {
@@ -59,9 +128,17 @@ function attach(t, {body, allowed, clear, center, distance, flankGeometry, toler
   const {canFlank, distanceTo, onOppositeSides, isFlanking} = t
   const overrides = {
     distanceTo(other, opts) {
-      if (this === other || !other?.document || !adapter.creature(other) ||
-          this.document.width < 1 || other.document.width < 1) return distanceTo.call(this, other, opts)
-      return distance(body(this), body(other))
+      const board = globalThis.canvas
+      if (this === other || !other?.document || (board && (!board.ready || !board.scene ||
+          this.document.parent !== board.scene || other.document.parent !== board.scene))) {
+        return distanceTo.call(this, other, opts)
+      }
+      // Keep native tiny-token measurement. Round only the final 3D pair
+      // result, including with older providers returning fractional feet.
+      const feet = !adapter.creature(other) || this.document.width < 1 || other.document.width < 1
+        ? distanceTo.call(this, other, opts) : distance(body(this), body(other))
+      // A diagonal half-foot tie can land a few ulps below the boundary.
+      return Number.isFinite(feet) && feet >= 0 ? Math.round(feet + 1e-9) : feet
     },
     canFlank(other, ctx = {}) {
       if (!allowed(this) || !allowed(other)) return false
@@ -108,7 +185,7 @@ export const adapter = Object.freeze({
   flanking: (t, other) => t.isFlanking(other),
   iconRank: item => item.value ?? item.badge?.value,
   iconImage: item => item.img,
-  version: 1, supported, hp, icons, iconTitle, editHP, template, limit, condition,
+  version: 1, supported, hp, icons, iconTitle, editHP, template, limit, condition, dropItem, faceAttack,
   creature: t => !!t?.actor?.isOfType('creature'),
   character: t => t?.actor?.type === 'character',
   mobile: t => !!t?.actor?.isOfType('character', 'npc'),
@@ -127,7 +204,7 @@ export const adapter = Object.freeze({
   speed: (t, mode) => t?.actor?.system.movement?.speeds?.[mode === 'fly' ? 'fly' : 'land']?.value ?? 0,
   rate: (mode, ascending, verticalDescent) => mode !== 'fly' ? 1 : ascending ? 2 : verticalDescent ? 0.5 : 1,
   cover: nativeCover, coverAdvice,
-  signature: t => ['condition','effect'].flatMap(type => (t.actor.itemTypes[type] ?? [])
+  signature: t => ['condition','effect'].flatMap(type => icons(t,type)
     .map(i => [i.id, i._stats?.modifiedTime, i.active, i.isExpired, i.badge?.value])),
   budget: (stored, turn) => stored?.turn === turn ? stored : {turn, actions: 3, reaction: true},
   changeBudget: (old, actions = 0, reaction = false) => ({

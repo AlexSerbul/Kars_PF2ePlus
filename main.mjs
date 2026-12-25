@@ -18,11 +18,11 @@ Hooks.once('init', () => {
     console.warn('Kars PF2e Plus | Requires Foundry 14 and PF2e 8 or newer')
     return
   }
-  const manager = createEvents(game)
+  let provider = null
+  const manager = createEvents(game, doc => base.faceAttack(doc,provider))
   let cards
   const invalidate = id => queueMicrotask(() => cards?.refresh(id))
   const prompts = decisions(game,manager,invalidate)
-  let provider = null
   const {adapter:review,mask,store,record,api:detection} = createReview(game,() => provider,base,invalidate)
   const cover = (from,to) => game.user.isGM || adapter.identifiable(from,to) ? requestCover(provider,from,to) : null
   const stealth = createStealth(game,detection,store,base,cover,id => manager.observe(game.messages.get(id),'update'),record)

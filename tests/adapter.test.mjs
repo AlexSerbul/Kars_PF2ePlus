@@ -44,6 +44,8 @@ test('native statistics, alliances, concealment, statuses and reaction eligibili
   t.actor.canAttack=false
   assert.ok(!a.reactive(t))
   assert.equal(a.icons(t,'condition').length,1)
+  assert.equal(a.icons(t,'effect').length,0)
+  t.actor.itemTypes.effect[0].system = {tokenIcon:{show:false}}
   assert.equal(a.icons(t,'effect').length,1)
   t.isOwner=false
   assert.deepEqual(a.icons(t,'effect'),[])
@@ -85,6 +87,37 @@ test('delegates native eligibility with tolerance once and restores only owned o
   restore();restore()
   assert.equal(t.canFlank,original)
   assert.equal(t.distanceTo,external)
+})
+
+test('whole feet only while attached, exact half up, including delegated tiny measurements',()=>{
+  const t=token(),u=token('u')
+  let raw=13.2
+  const native=t.distanceTo=()=>13.7
+  const detach=a.attach(t,{body:x=>x,distance:()=>raw})
+  for(const [feet,expected] of [[13.2,13],[13.49999999,13],[13.499999999999998,14],[13.5,14],[13.7,14],[14,14],[30.499,30],[30.5,31],[Infinity,Infinity],[-1,-1],[NaN,NaN],[null,null]]){
+    raw=feet
+    assert.equal(t.distanceTo(u),expected)
+  }
+  for(let i=0;i<360;i++){
+    const r=i*Math.PI/180
+    raw=Math.hypot(13.5*Math.sin(r),13.5*Math.cos(r))
+    assert.equal(t.distanceTo(u),14)
+  }
+  const scene=t.document.parent=u.document.parent={}
+  globalThis.canvas={ready:false,scene:null}
+  try {
+    assert.equal(t.distanceTo(u),13.7)
+    globalThis.canvas={ready:true,scene:{}}
+    assert.equal(t.distanceTo(u),13.7)
+    globalThis.canvas.scene=scene
+    assert.equal(t.distanceTo(u),14)
+  } finally { delete globalThis.canvas }
+  u.document.width=.5
+  assert.equal(t.distanceTo(u),14)
+  assert.equal(t.distanceTo({x:0,y:0}),13.7)
+  detach()
+  assert.equal(t.distanceTo,native)
+  assert.equal(t.distanceTo(u),13.7)
 })
 
 test('native HP delegation and guarded template fields', async () => {

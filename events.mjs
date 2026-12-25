@@ -55,7 +55,7 @@ function deliver(fn, event) {
 }
 function warn() { console.warn('Kars PF2e Plus | Observer failed') }
 
-export function createEvents(game) {
+export function createEvents(game, onPublicAttack) {
   const records = new Map(), listeners = new Set(), cues = new Set(), readers = new Set()
   const world = game.world.id
   let running = true
@@ -94,6 +94,7 @@ export function createEvents(game) {
     for (const fn of [...listeners]) if (visible(doc, game.user)) deliver(fn, event)
     if (operation !== 'create' || before || !rolls.has(event.kind) || !doc.isRoll ||
         doc.blind || doc.whisper.length || doc.flags?.pf2e?.context?.options?.includes?.('secret')) return
+    if (event.kind === 'attack' && onPublicAttack && visible(doc, game.user)) deliver(onPublicAttack, doc)
     for (const fn of [...cues]) {
       if (game.user?.isActiveGM && visible(doc, game.user)) deliver(fn, activity)
     }
