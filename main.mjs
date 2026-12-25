@@ -1,3 +1,8 @@
+import {baseline,diagnostics} from './compatibility.mjs'
+import {configure,read} from './settings.mjs'
+import {turns} from './turns.mjs'
+import {inspectEffects} from './inspect.mjs'
+import {history} from './history.mjs'
 import {createFear} from './fear.mjs'
 import {fearUI} from './fear-ui.mjs'
 import {actions,doorMenu,dismissPanels,tr,warn} from './panels.mjs'
@@ -19,7 +24,14 @@ Hooks.once('init', () => {
     return
   }
   let provider = null
-  const manager = createEvents(game, doc => base.faceAttack(doc,provider))
+  const manager = createEvents(game, doc => {if(provider && read(game,'attackFacing'))base.faceAttack(doc,provider)})
+  const turn = turns(game,(key,c,before,after)=>{
+    if (!game.user.isActiveGM) return
+    if (key==='turnApplied'){
+      if(read(game,'turnNotices'))ui.notifications.info(tr(key)+' '+before+' → '+after)
+    } else ui.notifications.warn(tr(key))
+  })
+  configure(game,turn.api)
   let cards
   const invalidate = id => queueMicrotask(() => cards?.refresh(id))
   const prompts = decisions(game,manager,invalidate)
@@ -29,8 +41,12 @@ Hooks.once('init', () => {
   const fearPanel=fearUI(()=>mod.api.fear)
   const fear=createFear(game,manager,detection,invalidate,fearPanel)
   const adapter = Object.freeze({...review,doorMenu,initialAllowance:stealth.allowance})
-  mod.api = Object.freeze({version:1, adapter, events:Object.freeze({...manager.api,decisions:prompts.api}), cover, detection, actions, fear:Object.freeze({...fear.api,menu:fearPanel.menu}), stealth:stealth.api})
+  mod.api = Object.freeze({version:1, adapter, turns:turn.api, events:Object.freeze({...manager.api,decisions:prompts.api}), cover, detection, actions, fear:Object.freeze({...fear.api,menu:fearPanel.menu}), stealth:stealth.api})
   cards=chatUI(game,mod.api,store,prompts,{...fear,panel:fearPanel})
+  game.keybindings?.register(id,'myEffects',{name:'KPP.myEffects',editable:[],
+    onDown:()=>{void inspectEffects().catch(warn);return true}})
+  game.keybindings?.register(id,'recentRolls',{name:'KPP.recentRolls',editable:[],
+    onDown:()=>{void history(game,manager.api).catch(warn);return true}})
   game.keybindings?.register(id,'fear',{name:'KPP.fear',editable:[],
     onDown:()=>{void fearPanel.menu().catch(fearPanel.error);return true}})
   Hooks.on('renderChatMessageHTML',cards.attach)
@@ -55,6 +71,10 @@ Hooks.once('init', () => {
       bindAreas(document,provider)
       Hooks.on('openDetachedWindow',(_app,win) => bindAreas(win.document,provider))
     }
+    baseline(game)
+    turn.install()
+    if(game.user?.isGM&&read(game,'reportOverlap')&&diagnostics(game).length)
+      ui.notifications.warn(tr('overlapReady'))
     manager.sync()
     mask.install()
     prompts.install()
@@ -65,9 +85,9 @@ Hooks.once('init', () => {
       if (['hidden','actorId','actorLink','name'].some(k=>k in change)) invalidate()
     })
     Hooks.on('updateActor',(_doc,change) => {if ('ownership' in change) invalidate()})
-    Hooks.on('canvasTearDown',dismissPanels)
+    Hooks.on('canvasTearDown',()=>{dismissPanels();cards.clearNotes()})
     Hooks.on('userConnected',()=>{if (!game.user.isActiveGM) dismissPanels()})
-    game.socket?.on?.('disconnect',()=>{dismissPanels(); invalidate()})
+    game.socket?.on?.('disconnect',()=>{dismissPanels(); cards.clearNotes(); invalidate()})
     manager.api.registerDecisionSource(doc => {
       if (!game.user.isGM || !store.head()) return null
       const data = store.current()

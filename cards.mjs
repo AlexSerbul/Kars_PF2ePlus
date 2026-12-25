@@ -1,3 +1,5 @@
+import {saveNotes,canReviewSpell} from './saves.mjs'
+import {athleticReview,reviewAthletics} from './inspect.mjs'
 import {currentPair, pairKey, states} from './detection.mjs'
 import {nativeAction} from './stealth.mjs'
 import {esc, tr, label, icon, panel, pairHeader, select, value, warn} from './panels.mjs'
@@ -156,6 +158,7 @@ async function requestAction(decisions,row,guard,owner) {
 
 export function chatUI(game,api,store,prompts,fear) {
   const roots=new Map()
+  const notes=saveNotes(game,api)
   const busy=new WeakSet()
   const decisions=api.events.decisions
   function draw(message,root) {
@@ -167,10 +170,14 @@ export function chatUI(game,api,store,prompts,fear) {
     const requests=game.user.isActiveGM?prompts.forCard(message.id):[]
     const inbox=game.user.isGM?[]:decisions.inbox().filter(p=>p.cardId===message.id)
     const fearRow=fear?.forCard(message)
-    if (!model && !requests.length && !inbox.length && !fearRow) return
+    const athletic=athleticReview(game,api,message)
+    const saveButton=canReviewSpell(game,message)?content.querySelector('button[data-action="spell-save"][data-save]'):null
+    if (!saveButton && !athletic && !model && !requests.length && !inbox.length && !fearRow) return
     const card=document.createElement('section')
     card.className='kpp kpp-card'
-    card.innerHTML=(model?resultsHTML(model):'')+decisionHTML(requests,inbox)+(fearRow?fear.panel.summary(fearRow):'')
+    card.innerHTML=(model?resultsHTML(model):'')+decisionHTML(requests,inbox)+(fearRow?fear.panel.summary(fearRow):'')+
+      (saveButton?button('saveNotes','mySaves','bookmark'):'')+
+      (athletic?button('athletics','athleticReview','person-running'):'')
     const dice=content.querySelector('.dice-roll')
     if (dice) dice.before(card)
     else content.append(card)
@@ -184,7 +191,9 @@ export function chatUI(game,api,store,prompts,fear) {
       busy.add(message)
       el.disabled=true
       try {
-        if (key==='fear' && fearRow) {
+        if(key==='saveNotes'&&saveButton)await notes.open(message,saveButton)
+        else if(key==='athletics'&&athletic)await reviewAthletics(game,api,message,athletic)
+        else if (key==='fear' && fearRow) {
           await fear.panel.open(fearRow.id).catch(fear.panel.error)
         } else if (key.startsWith('claim-')) {
           const ticket=inbox[Number(key.slice(6))]
@@ -213,5 +222,5 @@ export function chatUI(game,api,store,prompts,fear) {
       else root.querySelectorAll('.kpp-card').forEach(node=>node.remove())
     }
   }
-  return {attach,refresh}
+  return {attach,refresh,clearNotes:notes.clear}
 }

@@ -1,4 +1,4 @@
-# Kars PF2e Plus · 0.1.7
+# Kars PF2e Plus · 0.1.8
 
 For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Kars 3D Support is optional.
 
@@ -8,6 +8,9 @@ With the disposable instance stopped, back up its world and prior module folders
 
 ## Features
 
+- [Encounter settings and personal roll summary](AUTOMATION.md) include automatic Frightened reduction when the source and turn are unambiguous, GM undo for the last eligible change, and compatibility diagnostics.
+
+- Review your public Trip, Grapple and Escape results and link your own native saves to a specific spell card. Bind **My conditions and effects** to inspect visible grants. Save links are personal and temporary. Third-party module compatibility is unverified.
 - With 3D Support 0.4.22, drag **Spell Effect: Haste** from Chat onto an owned miniature. PF2e grants Quickened for the effect's duration. Dropping the separate Quickened link applies the condition directly. Use one link for the intended result.
 - Public attack rolls turn the attacking miniature toward its visible target in Play, including on a miss. 3D token distances round to the nearest foot, with half feet rounded up. See [3D interactions](ADAPTER.md#3d-interactions-in-017).
 
@@ -18,12 +21,12 @@ With the disposable instance stopped, back up its world and prior module folders
 - [Directional detection](DETECTION.md) provides separate observer decisions, a GM review dialog, persistent overrides and revision-checked corrections. It reuses authorized 3D sight and never changes native 2D visibility.
 - [Hide, Seek and Sneak](STEALTH.md) use existing native checks and explicit GM decisions. Advisory Sneak marks can differ from the current tracker.
 - [Decision records](DECISIONS.md) cover owner claims, failures, retry, rerolls and per-source reversals. Consumers initiate each step.
-- [Stealth and decision controls](INTERFACE.md) extend native Chat, offer GM review and add optional action and 3D door menus.
+- [Stealth and decision controls](INTERFACE.md) extend native Chat, offer GM review and add optional action menus. Support handles 3D door controls.
 
 ## What it does
 
 - Standalone, Plus observes authorized Chat messages and exposes their current state, replay and a minimal active-GM roll cue through [events API v1](API.md). No other Kars module is required.
-- With 3D Support 0.4.7, Plus provides PF2e statistics, conditions, HP controls, action and reaction eligibility, movement costs, melee integration and native spell template placement. The 3D runtime handles rendering and geometry. See the [adapter contract](ADAPTER.md).
+- With 3D Support 0.4.22, Plus provides PF2e statistics, conditions, HP controls, action and reaction eligibility, movement costs, melee integration and native spell template placement. The 3D runtime handles rendering and geometry. See the [adapter contract](ADAPTER.md).
 - Rolls, saves, damage application, undo and access control remain native. Plus adds no automatic casting, playback or archiving. Existing actions still use native documents and established Support flags.
 
 Disable Plus and reload to return to generic 3D. Native sheets and Chat remain available. Older Support 0.4.2 has its own PF2e logic. Plus does not install a second set of overrides there.

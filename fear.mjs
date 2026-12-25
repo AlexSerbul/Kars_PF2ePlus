@@ -1,3 +1,4 @@
+import {allowAction,conflicts} from './compatibility.mjs'
 import {createVault,moduleId} from './vault.mjs'
 import {controller} from './attempts.mjs'
 import {currentPair} from './detection.mjs'
@@ -143,6 +144,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     requireThat(Object.hasOwn(actions,p.action) && a && usable(user,a) && Array.isArray(p.targets) &&
       p.targets.length && p.targets.length<=100 && typeof p.id==='string' && /^[a-zA-Z0-9]{16}$/.test(p.id))
     if (get(p.id)) return
+    if (!allowAction(game,p.action))return deliver(sender,{op:'denied',overlap:true})
     const bs=p.targets.map(id=>canvas.tokens.get(id))
     requireThat(bs.every(t=>currentPair(canvas,a,t)) && new Set(bs.map(t=>t.actor.uuid)).size===bs.length &&
       (bs.length===1 || p.action===knowledge && a.actor.getStatistic('occultism').rank>=4))
@@ -168,6 +170,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     if (authorized(game,r)===sender) await permit(r,sender)
   }
   async function permit(ref,sender) {
+    if (!allowAction(game,ref.action))return deliver(sender,{op:'denied',overlap:true})
     const row=await update(ref,r=>{
       requireThat(r.status==='ready' && authorized(game,r)===sender && !findRolls(game,r.nonce).length)
       if (r.stage==='check') requireThat(stamp(participants(r))===r.stamp)
@@ -278,7 +281,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     requireThat(p.op==='command' && ticket?.controls.includes(p.command) && ticket.ticket===p.ticket)
     switch(p.command) {
       case 'roll':return permit(r,sender)
-      case 'apply':return apply(r,p.death)
+      case 'apply':return allowAction(game,r.action)?apply(r,p.death):deliver(sender,{op:'denied',overlap:true})
       case 'undo':return revert(r)
       case 'replace':return replace(r,sender)
       case 'cancel':return update(r,n=>{n.status='cancelled';n.nonce=random()})
@@ -307,7 +310,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
   }
   async function client(p,sender) {
     if (!ready() || sender!==game.users.activeGM.id || p.to!==game.user.id) return
-    if (p.op==='denied') return ui.notice('stale')
+    if (p.op==='denied') return ui.notice(p.overlap?'conflictPlayer':'stale')
     if (p.scene!==canvas.scene.id) return
     if (p.op==='state') {
       if (p.generation!==vault.head()) return
@@ -324,7 +327,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     used.add(p.nonce)
     local.set(p.nonce,p)
     const valid=()=>ready() && sender===game.users.activeGM.id && user===game.user.id &&
-      local.get(p.nonce)===p && canvas.tokens.get(p.actor)===t && t.actor.isOwner
+      local.get(p.nonce)===p && canvas.tokens.get(p.actor)===t && t.actor.isOwner && !conflicts(game,p.action).length
     try {
       const result=await native(p,t,valid)
       if (valid()) await send({op:'result',id:p.id,revision:p.revision,permit:p.permit,...result,cancelled:!result})

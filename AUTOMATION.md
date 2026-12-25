@@ -1,0 +1,23 @@
+# Encounter settings and personal review · 0.1.8
+
+All options start enabled. Disable automatic Frightened reduction under Encounter and conditions if your table handles it manually. The workflows below require no add-ons. Third-party compatibility is unverified. If a competing rule is detected, the GM should disable it in its own settings and reload before using the corresponding Plus workflow.
+
+## Player controls and authority
+
+- Configure Settings → Kars PF2e Plus groups options by workflow. The GM manages Encounter and conditions, and Actions and compatibility. Personal display affects only the current browser. The existing review, decision and fear generation keys and all keybindings retain their values.
+- Bind **My recent rolls** in Configure Controls. The on-demand summary covers up to 20 of your own public checks among 200 loaded messages. It derives die values from native evidence. It never stores a roll log or shows an opponent, difficulty, target, private die or hidden modifier.
+- Keep one writer for an action. Plus checks for an overlapping active rule before starting its Demoralize workflow and before rolling and applying. The GM receives the matching names. The user receives a neutral notice. Change the external module's settings yourself and reload. Plus never changes them. A settings check cannot enforce exclusive ownership against an arbitrary script.
+- The active GM handles the [ordinary end-of-turn Frightened reduction](https://2e.aonprd.com/Conditions.aspx?ID=76) only after both native turn events and a stable, single, unlocked source. Dwarven Doughtiness and Calm and Centered use 2 once. Missing evidence, conditional reductions, recognized blocking feats, dread runes, auras, immunity, multiple or granted sources, changed values and competing reducers require manual review. No automatic saves or distance estimates. A possible blocker elsewhere in the scene can cause a conservative skip.
+- The active GM can undo the immediately preceding automated change from Encounter and conditions while its receipt still matches. Altered or replaced conditions, changing authority and late retries invalidate the operation. Only the original GM browser holds receipt data. The replicated setting contains an opaque pointer. Final encounter cleanup retires the pointer when the verified store is empty. A missing profile while records still exist disables writes.
+- Manual actions keep their own initiating user and respondent. General preferences cannot grant authority, reveal targets or override PF2e, 3D visibility or the existing decision ledger.
+
+- **Review this action** appears on your own public Trip, Grapple and Escape checks when the native result is visible and the exact origin and target are available. Use the result to resolve the action on the appropriate sheet. The reminder never adds a condition, rolls damage, spends an action or moves a token. Changing selection does not retarget an earlier roll.
+- Bind **My conditions and effects** in Configure Controls. Select one owned token to inspect effect durations and visible condition sources. A temporary grant opens its real source when available. The inspector uses the same visibility policy as the token ring.
+
+## Spell saves
+
+On a public native spell card, choose **My saves for this cast** after rolling normally. Select the matching save, confirm and reopen to remove the link. The list includes your own public results with matching placed caster, spell, variant, rank, saving throw type and owned recipient. A GM sees only their own eligible rolls. Private results and hidden or ambiguous participants stay out. Review requires public native results for players. The control stays off when Target Helper is enabled or its state is unknown.
+
+PF2e 8.7.2 passes the spell to the save roll without an exact Chat cast ID. Identical casts can produce several eligible choices. Nothing links automatically. One save can belong to one cast and each cast has at most one link per recipient actor. Links are personal notes and never count as authoritative outcomes. Review creates no rolls, effects, prompts, flags or sockets. Native spells still require their normal costs. No player can use a link to modify another actor.
+
+The list checks 200 recent messages on demand and includes your earlier linked saves. Up to 64 links live in memory. Remove a link before adding another at the limit. Deletion, replacement and revision invalidate old links, including native rerolls. Choose a kept reroll again. A canvas teardown, reload or disconnect clears the session. Neither this list nor native target selection is proof that every participant has resolved a cast.

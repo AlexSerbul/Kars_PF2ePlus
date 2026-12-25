@@ -2,7 +2,7 @@
 // Every commit is staged in a new slot. A failed write leaves the previous one readable.
 export const moduleId = 'kars-pf2e-plus'
 
-export function createVault(game, changed, stage, generation = 'reviewGeneration') {
+export function createVault(game, changed, stage, generation = 'reviewGeneration', discardEmpty = false) {
   const key = () => JSON.stringify([moduleId, generation, 1, game.world.id, game.user.id])
   const head = () => game.settings?.get(moduleId, generation) ?? ''
   const active = () => !!game.user?.isActiveGM && game.socket?.connected !== false
@@ -44,6 +44,14 @@ export function createVault(game, changed, stage, generation = 'reviewGeneration
     try {
       if (!active() || base !== head() || key() !== profile) throw Error('Stale review authority')
       if (base) read(base)
+      // Turn receipts are only valid while the encounter exists. Retire the
+      // final pointer only from the profile that verified the previous data.
+      if(discardEmpty && !Object.keys(next.actions).length && !Object.keys(next.pairs).length){
+        await game.settings.set(moduleId,generation,'')
+        if(head() || !active() || key()!==profile)throw Error('Authority changed')
+        if(base)localStorage.removeItem(profile+base)
+        return
+      }
       localStorage.setItem(profile+id, JSON.stringify({...next,id}))
       read(id)
       stage?.(id,previous,next)
