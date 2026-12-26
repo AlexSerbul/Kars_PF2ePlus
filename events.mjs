@@ -1,3 +1,5 @@
+import {musicCues} from './music.mjs'
+
 // Materialized view over local, authorized Chat documents. Never infer a decision
 // from elapsed time, text, a dice outcome, a target count or a nearby card.
 const terminal = new Set(['resolved', 'completed', 'cancelled', 'failed', 'reverted'])
@@ -86,12 +88,14 @@ export function createEvents(game, onPublicAttack) {
       }
       return
     }
+    const emitPrivate = music.preparePrivate(doc,operation === 'create' && !before)
     const event = project(id)
     if (!event) { records.delete(id); return }
     if (before?.key === event.key) return
     records.set(id, event)
     if (operation === 'sync') return
     for (const fn of [...listeners]) if (visible(doc, game.user)) deliver(fn, event)
+    if (emitPrivate) return emitPrivate()
     if (operation !== 'create' || before || !rolls.has(event.kind) || !doc.isRoll ||
         doc.blind || doc.whisper.length || doc.flags?.pf2e?.context?.options?.includes?.('secret')) return
     if (event.kind === 'attack' && onPublicAttack && visible(doc, game.user)) deliver(onPublicAttack, doc)
@@ -100,7 +104,7 @@ export function createEvents(game, onPublicAttack) {
     }
   }
 
-  function sync() {
+  function indexChat() {
     records.clear()
     if (current()) for (const doc of game.messages.contents) observe(doc, 'sync')
   }
@@ -113,8 +117,9 @@ export function createEvents(game, onPublicAttack) {
     set.add(fn)
     return () => set.delete(fn)
   }
+  const music = musicCues(game,current,deliver,subscribe,visible)
   const api = Object.freeze({
-    version: 1, get: project, snapshot,
+    version: 1, get: project, snapshot, music:music.api,
     subscribe(fn, {replay = false} = {}) {
       const off = subscribe(listeners, fn)
       if (replay) for (const doc of game.messages.contents) {
@@ -126,8 +131,8 @@ export function createEvents(game, onPublicAttack) {
     onCue: fn => subscribe(cues, fn),
     registerDecisionSource(fn) {
       const off = subscribe(readers, fn)
-      sync()
-      return () => { if (off()) sync() }
+      indexChat()
+      return () => { if (off()) indexChat() }
     },
     canArchive(id) {
       if (!current() || !game.user?.isGM || game.socket?.connected === false) return false
@@ -138,7 +143,9 @@ export function createEvents(game, onPublicAttack) {
   })
   function stop() {
     running = false
+    music.stop()
     for (const bag of [records, listeners, cues, readers]) bag.clear()
   }
-  return {api, observe, sync, stop}
+  function sync() { indexChat(); music.sync() }
+  return {api, observe, sync, stop, observeCombat:music.observe, resetMusic:music.reset, syncMusic:music.sync}
 }

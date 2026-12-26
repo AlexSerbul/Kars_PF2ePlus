@@ -42,6 +42,20 @@ States in descending precedence are `unknown`, `pending`, `in-progress`, `failed
 
 `events.onCue(callback)` subscribes to the single frozen cue `{version:1,type:'roll'}` and returns an unsubscribe function. Only the current active GM receives fresh public check, save, attack or damage roll cues. No blind, whisper or secret-option cue. No snapshots, undo, HP, combat ratings, identities, location, hints, frames, downloads, playback or synchronization. A missing active GM is silent. Do not use the Chat API as a player broadcast channel.
 
+### Optional encounter cues in Plus 0.1.11
+
+After ready, check `events.version === 1` and `events.music?.version === 1`. Call `const off = events.music.subscribe(fn)` once per consumer and call `off()` at teardown. Keep the existing roll subscription separate. Consumers need no Foundry combat hooks.
+
+The connected active GM alone receives frozen `{version:1,type:'combat-start'}` and `{version:1,type:'combat-end'}` locally. Start requires a committed change from an unstarted encounter to a positive round. A round reset to zero or deletion while running ends it. Creation, loading, reconnect, subscription, round advancement and sidebar switches emit nothing. An already running public encounter can later emit an end without a corresponding start. Treat cues as advisory and allow missing ends.
+
+Eligibility requires an active encounter on the active table scene with at least one participant. All rows, groups and current token placements must be public, including PF2e troop members. Hidden, secret, ghosted, mixed, missing and off-scene placements suppress the entire transition. A scene-less encounter can qualify when all placements are on that scene. This checks native public metadata and the Kars ghost flag. It cannot establish each player's line of sight or account for custom secrecy policies. No combat identity, participants, outcome, replay, persistence or network messages are supplied.
+
+### Optional private roll signal in Plus 0.1.11
+
+Use a separate GM-local callback with `const off = events.music.onPrivateRoll(fn)` when available. A fresh native Chat roll with `blind === true` produces a frozen `{version:1,type:'blind-roll'}` only for the connected active GM with access to the message and its content. This includes blind checks with the secret option, blind GM whispers and native blind dice rolls without a PF2e context. A nonblind secret roll, ordinary whisper, historical entry or edit cannot trigger this signal. Call `off()` at teardown.
+
+Keep this callback local to the GM. A consumer may use the signal to shape a later public cue. Never forward its arrival or timing to players or use it to trigger a public write.
+
 ## Authority and delivery
 
 One listener per native create, update and delete Chat hook. The local message collection supplies authoritative documents. Repeated hooks for the same state and stale document references are discarded. Ready and socket reconnect rebuild current state silently from the local collection. No polling, custom socket emissions, frame hooks or document writes. A full reload rehydrates whatever Foundry restores. Transitions missed while offline are not replayed as fresh cues. This is local idempotence, without a distributed transaction guarantee across simultaneous GM changes. No GM is needed to inspect one's own permitted records.

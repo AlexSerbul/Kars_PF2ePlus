@@ -78,6 +78,11 @@ Hooks.once('init', () => {
     if(game.user?.isGM&&read(game,'reportOverlap')&&diagnostics(game).length)
       ui.notifications.warn(tr('overlapReady'))
     manager.sync()
+    for (const op of ['create','update','delete']) {
+      Hooks.on(op + 'Combat', (doc,change) => manager.observeCombat(doc,op,change))
+    }
+    game.socket?.on?.('disconnect',manager.resetMusic)
+    game.socket?.on?.('connect',manager.syncMusic)
     mask.install()
     prompts.install()
     fear.install()
