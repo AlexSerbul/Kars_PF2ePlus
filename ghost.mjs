@@ -41,6 +41,14 @@ export function guardTurns(game,hooks) {
   const scan = () => {
     for (const combat of game.combats ?? []) for (const c of combat.combatants) reconcile(c)
   }
+  // PF2e also creates a condition reminder independently of onStartTurn.
+  // Check the exact speaker and card immediately before it could replicate.
+  hooks.on('preCreateChatMessage',doc=>{
+    if (!game.user?.isGM || doc.style !== globalThis.CONST?.CHAT_MESSAGE_STYLES?.OTHER ||
+        doc.isRoll || !doc.content?.trimStart().startsWith('<div class="participant-conditions">')) return
+    const speaker=doc.speaker
+    if (speaker?.token && ghost(game.scenes?.get(speaker.scene)?.tokens.get(speaker.token))) return false
+  })
   hooks.on('updateToken',(_doc,change)=>{if (ghostChange(change)) scan()})
   hooks.on('createCombatant',reconcile)
   hooks.on('updateCombatant',(c,change)=>{if ('tokenId' in change || 'sceneId' in change) reconcile(c)})

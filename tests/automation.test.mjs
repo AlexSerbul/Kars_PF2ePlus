@@ -252,3 +252,20 @@ test('Ghost suspends only PF2e callbacks on that combatant and releases them on 
   handlers.updateToken(a,{flags:{'kars-3d-support':{'-=ghost':null}}})
   assert.equal(x.onStartTurn,external)
 })
+
+test('Ghost cancels the native participant reminder before replication only for its exact speaker',async t=>{
+  const {guardTurns}=await import('../ghost.mjs')
+  globalThis.CONST={CHAT_MESSAGE_STYLES:{OTHER:0}}
+  t.after(()=>delete globalThis.CONST)
+  const doc={flags:{'kars-3d-support':{ghost:true}}}
+  const g={user:{isGM:true},scenes:new Map([['s',{tokens:new Map([['a',doc],['b',{}]])}]])}
+  const handlers={}
+  guardTurns(g,{on:(k,v)=>handlers[k]=v})
+  const check=handlers.preCreateChatMessage
+  const card={style:0,speaker:{scene:'s',token:'a'},content:'<div class="participant-conditions">...'}
+  assert.equal(check(card),false)
+  for (const change of [{speaker:{scene:'s',token:'b'}},{speaker:{scene:'s2',token:'a'}},
+    {content:'A normal message'},{isRoll:true},{style:2}])assert.equal(check({...card,...change}),undefined)
+  doc.flags={}
+  assert.equal(check(card),undefined)
+})
