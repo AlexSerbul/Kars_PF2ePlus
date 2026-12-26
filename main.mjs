@@ -1,3 +1,4 @@
+import {ghost,ghostChange,guardTurns} from './ghost.mjs'
 import {baseline,diagnostics} from './compatibility.mjs'
 import {configure,read} from './settings.mjs'
 import {turns} from './turns.mjs'
@@ -72,6 +73,7 @@ Hooks.once('init', () => {
       Hooks.on('openDetachedWindow',(_app,win) => bindAreas(win.document,provider))
     }
     baseline(game)
+    guardTurns(game,Hooks)
     turn.install()
     if(game.user?.isGM&&read(game,'reportOverlap')&&diagnostics(game).length)
       ui.notifications.warn(tr('overlapReady'))
@@ -81,8 +83,10 @@ Hooks.once('init', () => {
     fear.install()
     cards.refresh()
     for (const hook of ['canvasReady','canvasTearDown','userConnected','deleteToken']) Hooks.on(hook,()=>invalidate())
-    Hooks.on('updateToken',(_doc,change) => {
-      if (['hidden','actorId','actorLink','name'].some(k=>k in change)) invalidate()
+    Hooks.on('updateToken',(doc,change) => {
+      const changed = ghostChange(change)
+      if (changed && ghost(doc)) dismissPanels(doc)
+      if (changed || ['hidden','actorId','actorLink','name'].some(k=>k in change)) invalidate()
     })
     Hooks.on('updateActor',(_doc,change) => {if ('ownership' in change) invalidate()})
     Hooks.on('canvasTearDown',()=>{dismissPanels();cards.clearNotes()})

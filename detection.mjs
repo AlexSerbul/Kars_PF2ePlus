@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 // One row per directed pair of placed tokens. The row contains decisions only.
 // Neither camera state nor a geometric refresh writes a row.
 export const states = Object.freeze(['observed', 'hidden', 'undetected', 'unnoticed'])
@@ -50,7 +51,7 @@ export function decide(before, command, revision) {
 export function currentPair(board, a, b) {
   return !!(board?.ready && board.scene && a && b && a !== b &&
     [a,b].every(t => t.id && board.tokens.get(t.id) === t && t.document?.parent === board.scene &&
-      t.document.uuid && !t.document.hidden && t.actor?.isOfType?.('creature')))
+      t.document.uuid && !excluded(t.document) && t.actor?.isOfType?.('creature')))
 }
 
 export function nativeState(t) {

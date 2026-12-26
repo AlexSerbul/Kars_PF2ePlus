@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 import {actions,scare,feat,degrees,requireThat} from './fear-policy.mjs'
 export const tag=nonce=>'kpp:fear:'+nonce
 export const marked=(doc,nonce)=>!!doc?.flags?.pf2e?.context?.options?.includes?.(tag(nonce))
@@ -6,7 +7,7 @@ export function placement(t) {
 }
 export function tokenAt(board,ref) {
   const t=board?.tokens.get(ref.id)
-  requireThat(board.ready && t?.document.parent===board.scene && !t.document.hidden &&
+  requireThat(board.ready && t?.document.parent===board.scene && !excluded(t.document) &&
     t.document.uuid===ref.uuid && t.actor?.uuid===ref.actor && t.actor.id===ref.actorId)
   return t
 }

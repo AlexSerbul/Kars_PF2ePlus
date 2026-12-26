@@ -181,3 +181,74 @@ test('native HP delegation and guarded template fields', async () => {
   msg.isContentVisible=false
   assert.equal(a.template(msg),null)
 })
+
+test('Ghost excludes only this placement, including live overrides and stale reaction checks',()=>{
+  const t=token(),u=token('u')
+  const scene=t.document.parent=u.document.parent={id:'s'}
+  Object.assign(t,{canFlank:()=>true,isFlanking:()=>true,distanceTo:()=>12,onOppositeSides:()=>true})
+  const deps={body:x=>x,allowed:()=>true,clear:()=>true,center:x=>x,distance:()=>5,flankGeometry:()=>true,tolerance:()=>0,id:'test'}
+  const detach=a.attach(t,deps)
+  globalThis.canvas={ready:true,scene}
+  globalThis.game={combat:{started:true,active:true,scene}}
+  try {
+    const sameActor={...u,actor:t.actor}
+    assert.equal(a.reactive(t),true)
+    for (const target of [t,u]) {
+      target.document.flags={'kars-3d-support':{ghost:true}}
+      target.document.hidden=true
+      assert.equal(a.reactive(target),false)
+      assert.equal(a.mobile(target),false)
+      assert.equal(a.canAct(target),false)
+      assert.equal(a.reach(target),0)
+      assert.equal(a.canAttack(target),false)
+      assert.equal(a.canFlank(t,u),false)
+      assert.equal(a.flanking(t,u),false)
+      assert.equal(t.distanceTo(u),Infinity)
+      assert.equal(t.onOppositeSides(t,u,u),false)
+      if(target===t) assert.equal(a.mobile(sameActor),true)
+      target.document.flags={}
+      assert.equal(a.mobile(target),true)
+      target.document.hidden=false
+      assert.equal(t.distanceTo(u),5)
+    }
+  } finally {detach();delete globalThis.canvas;delete globalThis.game}
+})
+
+test('Ghost blocks permissions, detection, cover and targeting even while a client still sees the old native state', async()=>{
+  const {answer,access}=await import('../access.mjs')
+  const {currentPair}=await import('../detection.mjs')
+  const {tokenAt,placement}=await import('../fear-native.mjs')
+  const {requestCover}=await import('../cover.mjs')
+  const t=token(),u=token('u')
+  const docs=[t,u].map(x=>{
+    x.isVisible=true
+    x.actor.testUserPermission=()=>true
+    return Object.assign(x.document,{id:x.id,uuid:'Token.'+x.id,actor:x.actor})
+  })
+  const scene={id:'s',active:true,tokens:new Map(docs.map(d=>[d.id,d]))}
+  for(const d of docs)d.parent=scene
+  const board={ready:true,scene,tokens:new Map([[t.id,t],[u.id,u]])}
+  const user={id:'owner',active:true}
+  const provider={version:1,visible:true,cover(){throw Error('geometry called')}}
+  const g={user,users:new Map([[user.id,user]]),scenes:new Map([[scene.id,scene]]),
+    modules:new Map([['kars-3d-support',{active:true,api:provider}]])}
+  const packet={type:'ask',nonce:'1234567890abcdef',generation:'test',observer:t.id,subjects:[u.id],scene:scene.id}
+  const store={active:()=>true,head:()=>packet.generation,current:()=>({pairs:{}})}
+  const mask=access(g,{head:()=>null},()=>provider)
+  assert.equal(answer(g,store,packet,user.id).bits,'1')
+  assert.ok(currentPair(board,t,u))
+  globalThis.canvas=board;globalThis.game=g
+  try {
+    for(const x of [u,t]){
+      x.document.flags={'kars-3d-support':{ghost:true}}
+      assert.equal(currentPair(board,t,u),false)
+      assert.equal(mask.permission(t,u),'0')
+      assert.equal(answer(g,store,packet,user.id)?.bits,x===u?'0':undefined)
+      assert.throws(()=>tokenAt(board,placement(x)))
+      assert.equal(requestCover(provider,t,u),null)
+      x.document.flags={}
+      assert.equal(mask.permission(t,u),'1')
+      assert.equal(tokenAt(board,placement(x)),x)
+    }
+  } finally {delete globalThis.canvas;delete globalThis.game}
+})

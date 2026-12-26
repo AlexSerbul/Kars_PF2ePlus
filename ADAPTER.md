@@ -57,3 +57,9 @@ Live public PF2e attack rolls use the optional synchronous `api.faceTarget(sourc
 The reaction provider checks the current encounter on each query. It must be active, started and on the viewed scene. An encounter without a linked scene must have a turn on the viewed scene. An inactive encounter open in the tracker does not qualify. Step still avoids movement triggers.
 
 Support draws and removes reach rings and warnings. Update Support alongside Plus for the visual change. Native attack reach, flanking, distance and the PF2e sheets remain available outside combat.
+
+## Ghost in 0.1.10
+
+Support owns the GM control, restore state and native hidden flag. Plus reads the boolean `flags.kars-3d-support.ghost` on the token document. The flag excludes a placement as a source, target, observer, reactor, flanker, cover participant or automatic Frightened subject. Restoring it preserves the pre-existing hidden state. Ordinary Foundry hiding and PF2e Hidden remain separate.
+
+Plus suspends PF2e start and end callbacks for a fully ghosted combatant. The GM can still advance its initiative slot. A troop with live segments retains its shared turn. Existing actor effects and world-time durations remain under native rules. This control leaves actor permissions unchanged. Foundry still replicates token documents to clients. Custom scripts can read them.

@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 import {states, currentPair} from './detection.mjs'
 
 const success = new Set(['success','criticalSuccess'])
@@ -41,7 +42,7 @@ export function nativeAction(message,token) {
 export function createStealth(game, detection, vault, adapter, cover, changed = () => {}, record = detection?.apply) {
   const pending = t => vault.current()?.moves?.[t?.document?.uuid] ?? null
   const current = t => globalThis.canvas?.ready && t?.id && canvas.tokens.get(t.id) === t &&
-    t.document.parent === canvas.scene && !t.document.hidden && adapter.creature(t)
+    t.document.parent === canvas.scene && !excluded(t.document) && adapter.creature(t)
   function allowance(t,mode) {
     if (mode !== 'stride' || !current(t) || !vault.active()) return null
     const plan = pending(t)
@@ -74,7 +75,7 @@ export function createStealth(game, detection, vault, adapter, cover, changed = 
     changed(id)
   }
   async function moved(doc,move) {
-    if (!vault.active() || !move?.passed?.waypoints?.length) return
+    if (excluded(doc) || !vault.active() || !move?.passed?.waypoints?.length) return
     const plan = vault.current()?.moves?.[doc.uuid]
     if (!plan || plan.moved) return
     await vault.commit(data => ({...data,moves:{...data.moves,[doc.uuid]:{...plan,moved:true}}}))

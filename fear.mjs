@@ -1,3 +1,4 @@
+import {excluded,ghostChange} from './ghost.mjs'
 import {allowAction,conflicts} from './compatibility.mjs'
 import {createVault,moduleId} from './vault.mjs'
 import {controller} from './attempts.mjs'
@@ -44,6 +45,7 @@ function results(r,ts) {
   })
 }
 export function createFear(game,events,detection,invalidate,ui,native=rollNative,resolve=resolveNative) {
+  const owned=id=>{const t=canvas.tokens.get(id);return t?.actor?.isOwner && !excluded(t.document)}
   const tickets=new Map(), local=new Map(), used=new Set()
   const vault=createVault(game,()=>{invalidate();schedule()},null,'fearGeneration')
   const rows=()=>Object.values(vault.current()?.actions??{}).filter(r=>r.scene===globalThis.canvas?.scene?.id)
@@ -315,7 +317,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     if (p.op==='state') {
       if (p.generation!==vault.head()) return
       tickets.clear()
-      for (const r of p.rows) if (canvas.tokens.get(r.actor)?.actor?.isOwner) tickets.set(r.id,{...r,user:game.user.id,gm:sender})
+      for (const r of p.rows) if (owned(r.actor)) tickets.set(r.id,{...r,user:game.user.id,gm:sender})
       for (const [nonce,entry] of local) if (!p.rows.some(r=>r.ticket===nonce && r.status==='rolling')) local.delete(nonce)
       invalidate()
       ui.draw()
@@ -323,11 +325,11 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     }
     if (p.op!=='permit' || used.has(p.nonce)) return
     const t=canvas.tokens.get(p.actor), user=game.user.id
-    if (!t?.actor?.isOwner || t.document.hidden) return
+    if (!t?.actor?.isOwner || excluded(t.document)) return
     used.add(p.nonce)
     local.set(p.nonce,p)
     const valid=()=>ready() && sender===game.users.activeGM.id && user===game.user.id &&
-      local.get(p.nonce)===p && canvas.tokens.get(p.actor)===t && t.actor.isOwner && !conflicts(game,p.action).length
+      local.get(p.nonce)===p && canvas.tokens.get(p.actor)===t && owned(p.actor) && !conflicts(game,p.action).length
     try {
       const result=await native(p,t,valid)
       if (valid()) await send({op:'result',id:p.id,revision:p.revision,permit:p.permit,...result,cancelled:!result})
@@ -335,7 +337,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     finally {local.delete(p.nonce)}
   }
   const list=()=>[...tickets.values()].filter(r=>ready() && r.gm===game.users.activeGM.id && r.scene===canvas.scene.id &&
-    game.user.id===r.user && canvas.tokens.get(r.actor)?.actor?.isOwner).map(r=>structuredClone(r))
+    game.user.id===r.user && owned(r.actor)).map(r=>structuredClone(r))
   function command(ref,cmd,opts={}) {
     const live=list().find(r=>r.id===ref.id && r.revision===ref.revision && r.ticket===ref.ticket)
     requireThat(live?.controls.includes(cmd) && !local.has(ref.ticket))
@@ -360,6 +362,7 @@ export function createFear(game,events,detection,invalidate,ui,native=rollNative
     game.socket?.on?.('connect',schedule)
     for (const hook of ['canvasReady','userConnected','updateUser','deleteToken']) Hooks.on(hook,schedule)
     Hooks.on('updateActor',(_doc,change)=>{if ('ownership' in change) schedule()})
+    Hooks.on('updateToken',(_doc,change)=>{if (ghostChange(change) || 'hidden' in change) schedule()})
     Hooks.on('canvasTearDown',clear)
     events.api.registerDecisionSource(doc=>{
       if (!game.user.isGM || !vault.head()) return null

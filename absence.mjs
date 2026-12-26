@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 // Presentation fallback only. A server disconnect, a new authority, or a
 // generation change invalidates it. It never answers a permission request.
 const key = 'kars-pf2e-plus.presentation.v1'
@@ -10,7 +11,7 @@ const hash = async value => {
 }
 const fingerprint = (scope,a,b,value) => hash(JSON.stringify([scope,endpoint(a),endpoint(b),value]))
 const current = (board,t) => !!(t?.actor && t.document.parent===board.scene &&
-  !t.document.hidden && board.tokens.get(t.id)===t)
+  !excluded(t.document) && board.tokens.get(t.id)===t)
 const permitted = (board,user,t) => current(board,t) && t.isOwner && t.actor.testUserPermission(user,'OWNER')
 
 export function absence(game,store,refresh) {

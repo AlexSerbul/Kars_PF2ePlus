@@ -228,3 +228,17 @@ test('inline Chat keeps native cast variant range when UUID points at original s
   game.messages.delete('cast')
   assert.equal(calls[0].validate(),false)
 })
+
+test('Ghost removes a bound template source and cancels an existing preview even with a linked duplicate',()=>{
+  const {actor,t,other,calls,api}=fixture()
+  const start=doc=>startArea(api,{actor,doc,spec:{kind:'burst',size:20},current:()=>true})
+  assert.equal(start(t.document),true)
+  t.document.flags={'kars-3d-support':{ghost:true}}
+  t.document.hidden=true
+  assert.equal(calls[0].validate(),false)
+  assert.equal(start(t.document),false)
+  assert.equal(calls.length,1)
+  assert.equal(start(other.document),true)
+  t.document.flags={}
+  assert.equal(start(t.document),true)
+})

@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 import {states} from './detection.mjs'
 
 export const esc = x => String(x ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -18,17 +19,18 @@ export function select(name,title,choices,initial,required=true) {
     (required?' required':'')+'><option value="">'+label('choose')+'</option>'+options.join('')+'</select></label>'
 }
 
-const openPanels=new Set()
-export function dismissPanels() {
-  for (const dialog of openPanels) void dialog.close()
+const openPanels=new Map()
+export function dismissPanels(doc) {
+  for (const [dialog,subjects] of openPanels) if (!doc || subjects.has(doc)) void dialog.close()
 }
 async function waitPanel(config) {
   const user=game.user, scene=globalThis.canvas?.scene
+  const subjects=new Set([...(globalThis.canvas?.tokens?.controlled ?? []),...(user.targets ?? [])].map(t=>t.document))
   let current
   try {
     const result=await foundry.applications.api.DialogV2.wait({...config,render:(event,dialog)=>{
       current=dialog
-      openPanels.add(dialog)
+      openPanels.set(dialog,subjects)
       config.render?.(event,dialog)
     }})
     return game.socket?.connected!==false && game.user===user && globalThis.canvas?.scene===scene ? result : null
@@ -94,7 +96,7 @@ export async function menu(title,heading,subtitle,symbol,items) {
 
 export function owned(t) {
   return !!(globalThis.canvas?.ready && t?.id && canvas.tokens.get(t.id) === t &&
-    t.document.parent === canvas.scene && !t.document.hidden && t.isOwner && t.actor?.isOwner &&
+    t.document.parent === canvas.scene && !excluded(t.document) && t.isOwner && t.actor?.isOwner &&
     t.actor?.isOfType?.('creature') && game.socket?.connected !== false)
 }
 

@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 import {panel,select,icon,esc,tr,label} from './panels.mjs'
 import {scare,demoralize,knowledge,actions,permitted,feat,requireThat,understands} from './fear-policy.mjs'
 
@@ -67,7 +68,7 @@ export function fearUI(api) {
   }
   async function menu() {
     const a=canvas.tokens.controlled[0]
-    const options=a?.isOwner && canvas.tokens.controlled.length===1 ?
+    const options=a?.isOwner && !excluded(a.document) && canvas.tokens.controlled.length===1 ?
       Object.keys(actions).filter(k=>permitted(a.actor,k)).map(k=>[k,tr(k)]):[]
     for (const r of api().list().reverse()) {
       const t=canvas.tokens.get(r.actor)
@@ -78,7 +79,7 @@ export function fearUI(api) {
     const input=await panel(tr('fear'),note('fearHelp')+select('key','decision',options),'next')
     if (!input) return
     if (input.key.startsWith('id-')) return open(input.key.slice(3))
-    requireThat(targets.length && targets.every(t=>game.user.isGM || t.isVisible))
+    requireThat(targets.length && targets.every(t=>!excluded(t.document) && (game.user.isGM || t.isVisible)))
     return start(a,targets,input.key)
   }
   const summary=r=>block(details(r)+(r.controls.length?'<button class="kpp-button" type="button" data-kpp="fear">'+

@@ -1,3 +1,4 @@
+import {ghost} from './ghost.mjs'
 // PF2e 8 expands summaries lazily. Reuse its existing controls without rendering
 // a second button or changing the sheet, spell, native Region or Chat handlers.
 const kinds = new Set(['burst','cone','cube','cylinder','emanation','line','ring','square'])
@@ -74,7 +75,7 @@ function resolveItem(uuid) {
 }
 
 function source(actor, doc) {
-  const owns = t => t?.isOwner && t.actor?.isOwner && (!actor || t.actor === actor) &&
+  const owns = t => t?.isOwner && !ghost(t.document) && t.actor?.isOwner && (!actor || t.actor === actor) &&
     t.document.parent === canvas.scene && canvas.tokens.get(t.id) === t
   if (doc) {
     const t = doc.object ?? doc

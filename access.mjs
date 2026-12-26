@@ -1,9 +1,10 @@
+import {ghost,excluded,ghostChange} from './ghost.mjs'
 import {moduleId} from './vault.mjs'
 import {absence} from './absence.mjs'
 import {restriction, empty, pairKey} from './detection.mjs'
 
 const channel = 'module.' + moduleId
-const live = t => !!(t?.actor && !t.document.hidden)
+const live = t => !!(t?.actor && !excluded(t.document))
 const owner = (t,u) => live(t) && t.actor.testUserPermission(u,'OWNER')
 const code = state => state === 'observed' ? '1' : state === 'hidden' ? '2' : '0'
 
@@ -16,12 +17,12 @@ export function answer(game, store, packet, sender) {
   const user = game.users.get(sender), scene = game.scenes.get(packet.scene)
   if (!user?.active || user.isGM || !scene?.active) return null
   const a = scene.tokens.get(packet.observer)
-  if (!a || a.hidden || !a.actor?.testUserPermission(user,'OWNER')) return null
+  if (!a || excluded(a) || !a.actor?.testUserPermission(user,'OWNER')) return null
   const data = store.current()
   if (!data) return null
   const bits = packet.subjects.map(id => {
     const b = scene.tokens.get(id)
-    if (!b || b.hidden || a === b || !b.actor) return '0'
+    if (!b || excluded(b) || a === b || !b.actor) return '0'
     return code(restriction(data.pairs[JSON.stringify([a.uuid,b.uuid])] ?? empty))
   }).join('')
   return {type:'permit', nonce:packet.nonce, generation:packet.generation, bits}
@@ -111,6 +112,7 @@ export function access(game, store, support) {
     refresh()
   }
   function permission(a,b) {
+    if (ghost(a?.document) || ghost(b?.document)) return '0'
     if (!store.head()) return '1'
     if (!a || !live(a) || !live(b)) return '0'
     if (game.user.isGM) {
@@ -134,6 +136,7 @@ export function access(game, store, support) {
     Hooks.on('deleteToken',doc=>{display.revoke(doc);invalidate()})
     Hooks.on('updateActor',(doc,change) => { if ('ownership' in change) {display.revoke(doc);invalidate()} })
     Hooks.on('updateToken',(doc,change) => {
+      if (ghostChange(change)) { display.revoke(doc); invalidate(); return }
       if (['actorId','actorLink','hidden'].some(k => k in change) || change.delta?.ownership) display.revoke(doc)
       if (['actorId','actorLink','hidden','delta'].some(k => k in change)) invalidate()
     })
@@ -145,14 +148,14 @@ export function access(game, store, support) {
     for (const [address,{sender,packet}] of subscriptions) {
       const user = game.users.get(sender), scene = game.scenes.get(packet.scene)
       const a = scene?.tokens.get(packet.observer)
-      if (!scene?.active || !user?.active || user.isGM || !a || a.hidden || !a.actor?.testUserPermission(user,'OWNER')) {
+      if (!scene?.active || !user?.active || user.isGM || !a || excluded(a) || !a.actor?.testUserPermission(user,'OWNER')) {
         subscriptions.delete(address)
         continue
       }
       const delta = []
       packet.subjects.forEach((subject,i) => {
         const b = scene.tokens.get(subject)
-        if (!b || b.hidden || !b.actor || b === a) return
+        if (!b || excluded(b) || !b.actor || b === a) return
         const key = JSON.stringify([a.uuid,b.uuid])
         if (previous.pairs[key] === next.pairs[key]) return
         const old = code(restriction(previous.pairs[key] ?? empty))

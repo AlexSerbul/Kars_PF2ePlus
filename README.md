@@ -1,4 +1,4 @@
-# Kars PF2e Plus · 0.1.9
+# Kars PF2e Plus · 0.1.10
 
 For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Kars 3D Support is optional.
 
@@ -7,6 +7,8 @@ Use a dedicated GM browser profile. This prototype keeps private data in the ori
 With the disposable instance stopped, back up its world and prior module folders outside Data. Extract the test archives into Data/modules, enable both modules in a PF2e world and reload. For standalone testing enable Plus alone. To roll back, stop the instance and restore the previous world and module folders.
 
 ## Features
+
+- With a Ghost-enabled version of 3D Support, the GM can right-click a miniature in Play and choose **Ghost token**. Click the GM-only ghost marker to restore the previous visibility. This affects a single token. Other placements of the same actor keep working.
 
 - [Combat guides](ADAPTER.md#combat-guides-in-019) limit movement reaction warnings to active encounters on the current scene. Update Kars 3D Support alongside Plus to hide reach rings during exploration.
 

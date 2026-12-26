@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 // PF2e advice is deliberately read on each request. Only Support caches geometry.
 const supportId = 'kars-3d-support'
 const bonuses = Object.freeze({'': 0, Lesser: 1, Standard: 2, Greater: 4, Blocked: null})
@@ -15,7 +16,7 @@ function permitted(from, to) {
   const board = globalThis.canvas, user = globalThis.game?.user
   if (!board?.ready || !board.scene || !user?.id || from === to || !(user.isGM || from?.isOwner)) return false
   return [from, to].every(t => !!t?.id && board.tokens.get(t.id) === t && t.document?.parent === board.scene &&
-    !t.document.hidden && (user.isGM || t.isVisible) && t.actor?.isOfType?.('creature'))
+    !excluded(t.document) && (user.isGM || t.isVisible) && t.actor?.isOfType?.('creature'))
 }
 
 function canInspect(t) {

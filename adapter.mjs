@@ -1,3 +1,4 @@
+import {ghost,excluded} from './ghost.mjs'
 import {coverAdvice, nativeCover} from './cover.mjs'
 function supported(game = globalThis.game) {
   const generation = game?.release?.generation ?? Number(game?.version?.split('.')[0])
@@ -7,7 +8,8 @@ function supported(game = globalThis.game) {
 }
 
 const condition = (t, slug) => !!t?.actor?.hasCondition?.(slug)
-const hp = t => t.actor.system.attributes?.hp
+const available = t => !ghost(t?.document)
+const hp = t => available(t) ? t.actor.system.attributes?.hp : undefined
 
 // PF2e keeps temporary granted conditions outside the embedded item collection.
 // Follow their grants locally so a private parent cannot disclose its child.
@@ -30,6 +32,7 @@ function displayable(t, item) {
 }
 
 function icons(t, type) {
+  if (!available(t)) return []
   const active = type === 'condition' ? t.actor.conditions?.active : null
   return (active ?? t.actor.itemTypes[type] ?? []).filter(item => displayable(t,item))
 }
@@ -42,7 +45,7 @@ async function dropItem(t, data, modifiers, valid) {
   const actor = t?.actor, scene = canvas.scene, user = game.user
   const current = () => canvas.ready && scene && scene === canvas.scene &&
     t?.document?.parent === scene && canvas.tokens.get(t.id) === t &&
-    t.actor === actor && t.isOwner && actor?.isOwner && !t.document.hidden &&
+    t.actor === actor && t.isOwner && actor?.isOwner && !excluded(t.document) &&
     t.isVisible !== false && game.user === user && game.socket?.connected !== false &&
     actor.canUserModify(user,'update') && valid() === true
   if (!current()) return false
@@ -74,7 +77,7 @@ function faceAttack(doc, provider) {
   const from = doc.token, to = doc.target?.token
   if (!canvas.ready || !canvas.scene || !from || !to || from === to ||
       from.parent !== canvas.scene || to.parent !== canvas.scene ||
-      from.hidden || to.hidden || from.isSecret || to.isSecret ||
+      excluded(from) || excluded(to) || from.isSecret || to.isSecret ||
       from.disposition === CONST.TOKEN_DISPOSITIONS.SECRET || to.disposition === CONST.TOKEN_DISPOSITIONS.SECRET ||
       !from.object?.isVisible || !to.object?.isVisible ||
       (context.token && context.token !== from.id) ||
@@ -94,7 +97,7 @@ function iconTitle(item) {
 
 // Invoked only on an explicit edit in Support. No automatic application on message creation.
 async function editHP(t, delta, relative) {
-  if (!supported() || !t?.isOwner || !t.document?.parent || !Number.isSafeInteger(delta) || !delta) return
+  if (!supported() || !available(t) || !t?.isOwner || !t.document?.parent || !Number.isSafeInteger(delta) || !delta) return
   const actor = t.actor
   if (relative) return actor.applyDamage({damage: -delta, token: t, final: true})
   const before = hp(t).value
@@ -107,7 +110,7 @@ async function editHP(t, delta, relative) {
 }
 
 function template(msg) {
-  if (!msg?.isContentVisible || !msg.visible) return null
+  if (!msg?.isContentVisible || !msg.visible || ghost(msg.token)) return null
   const item = msg.item
   const area = item?.system.area
   if (!['burst', 'cone', 'line', 'emanation'].includes(area?.type)) return null
@@ -133,6 +136,7 @@ function attach(t, {body, allowed, clear, center, distance, flankGeometry, toler
           this.document.parent !== board.scene || other.document.parent !== board.scene))) {
         return distanceTo.call(this, other, opts)
       }
+      if (!available(this) || !available(other)) return Infinity
       // Keep native tiny-token measurement. Round only the final 3D pair
       // result, including with older providers returning fractional feet.
       const feet = !adapter.creature(other) || this.document.width < 1 || other.document.width < 1
@@ -141,17 +145,17 @@ function attach(t, {body, allowed, clear, center, distance, flankGeometry, toler
       return Number.isFinite(feet) && feet >= 0 ? Math.round(feet + 1e-9) : feet
     },
     canFlank(other, ctx = {}) {
-      if (!allowed(this) || !allowed(other)) return false
+      if (!available(this) || !available(other) || !allowed(this) || !allowed(other)) return false
       const reach = (ctx.reach ?? adapter.reach(this)) + tolerance()
       return canFlank.call(this, other, {...ctx, reach}) && clear(center(body(this)), center(body(other)))
     },
     onOppositeSides(a, b, foe) {
-      if (![a, b, foe].every(allowed)) return false
+      if (!available(this) || ![a, b, foe].every(t => available(t) && allowed(t))) return false
       if ([a, b, foe].some(x => x.document.width < 1)) return onOppositeSides.call(this, a, b, foe)
       return flankGeometry(body(a), body(b), body(foe))
     },
     isFlanking(other, ctx = {}) {
-      if (!allowed(this) || !allowed(other)) return false
+      if (!available(this) || !available(other) || !allowed(this) || !allowed(other)) return false
       const ruling = other.document.getFlag(id, 'flank')?.[this.id]
       return typeof ruling === 'boolean' ? ruling : isFlanking.call(this, other, ctx)
     }
@@ -193,28 +197,28 @@ export const adapter = Object.freeze({
   templateSelector: '[data-action="spell-template"]',
   modeLabels: Object.freeze({stride: 'Stride', step: 'Step', fly: 'Fly'}),
   repeatable: mode => mode !== 'step',
-  canFlank: (t, other, ctx) => t.canFlank(other, ctx),
-  flanking: (t, other) => t.isFlanking(other),
+  canFlank: (t, other, ctx) => available(t) && available(other) && t.canFlank(other, ctx),
+  flanking: (t, other) => available(t) && available(other) && t.isFlanking(other),
   iconRank: item => item.value ?? item.badge?.value,
   iconImage: item => item.img,
   version: 1, supported, hp, icons, iconTitle, editHP, template, limit, condition, dropItem, faceAttack,
-  creature: t => !!t?.actor?.isOfType('creature'),
-  character: t => t?.actor?.type === 'character',
-  mobile: t => !!t?.actor?.isOfType('character', 'npc'),
-  unknown: t => condition(t, 'undetected') || condition(t, 'unnoticed'),
+  creature: t => available(t) && !!t?.actor?.isOfType('creature'),
+  character: t => available(t) && t?.actor?.type === 'character',
+  mobile: t => available(t) && !!t?.actor?.isOfType('character', 'npc'),
+  unknown: t => !available(t) || condition(t, 'undetected') || condition(t, 'unnoticed'),
   state: (t, sees) => condition(t, 'undetected') ? 'Undetected' : condition(t, 'hidden') ? 'Hidden' : sees ? '' : 'Unseen',
-  reach: t => t.actor.getReach?.({action: 'attack'}) ?? 0,
-  enemy: (t, other) => t.actor.isEnemyOf(other.actor),
-  ally: (t, other) => t.actor.isAllyOf(other.actor),
+  reach: t => available(t) ? t.actor.getReach?.({action: 'attack'}) ?? 0 : 0,
+  enemy: (t, other) => available(t) && available(other) && t.actor.isEnemyOf(other.actor),
+  ally: (t, other) => available(t) && available(other) && t.actor.isAllyOf(other.actor),
   alliance: t => t.actor.alliance,
-  canAttack: t => t.actor.canAttack,
-  canAct: t => !!t.actor.canAct,
+  canAttack: t => available(t) && t.actor.canAttack,
+  canAct: t => available(t) && !!t.actor.canAct,
   native: (fn, self, ...args) => Reflect.apply(fn, self, args),
-  reactive: t => activeEncounter() && t?.document?.parent === globalThis.canvas.scene && !!t.actor?.canAttack &&
+  reactive: t => available(t) && activeEncounter() && t?.document?.parent === globalThis.canvas.scene && !!t.actor?.canAttack &&
     t.actor.items.some(i => ['reactive-strike', 'attack-of-opportunity'].includes(i.slug)),
   provokes: mode => mode !== 'step' && activeEncounter(),
   triggerFeet: 5,
-  speed: (t, mode) => t?.actor?.system.movement?.speeds?.[mode === 'fly' ? 'fly' : 'land']?.value ?? 0,
+  speed: (t, mode) => available(t) ? t?.actor?.system.movement?.speeds?.[mode === 'fly' ? 'fly' : 'land']?.value ?? 0 : 0,
   rate: (mode, ascending, verticalDescent) => mode !== 'fly' ? 1 : ascending ? 2 : verticalDescent ? 0.5 : 1,
   cover: nativeCover, coverAdvice,
   signature: t => ['condition','effect'].flatMap(type => icons(t,type)

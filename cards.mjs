@@ -1,3 +1,4 @@
+import {excluded} from './ghost.mjs'
 import {saveNotes,canReviewSpell} from './saves.mjs'
 import {athleticReview,reviewAthletics} from './inspect.mjs'
 import {currentPair, pairKey, states} from './detection.mjs'
@@ -37,7 +38,7 @@ export function checkModel(message,board,store,detection) {
   if (!store.active() || !board?.ready || !message?.speaker?.token || !message.isContentVisible ||
       !message.visible || message.speaker.scene !== board.scene?.id) return null
   const token=board.tokens.get(message.speaker.token)
-  if (!token?.actor?.isOfType?.('creature') || token.document.hidden || token.document.parent !== board.scene ||
+  if (!token?.actor?.isOfType?.('creature') || excluded(token.document) || token.document.parent !== board.scene ||
       message.speaker.actor && token.actor.id !== message.speaker.actor) return null
   const action=nativeAction(message,token)
   if (!action) return null
@@ -121,7 +122,7 @@ function requestName(row,i) {
   const fallback=label('request')+' '+(i+1)
   if (!game.user.isActiveGM || !board?.ready || !row.target.startsWith('Scene.'+board.scene.id+'.Token.')) return fallback
   const t=board.tokens.get(row.target.split('.').at(-1))
-  if (!t || t.document.hidden || t.document.uuid!==row.target) return fallback
+  if (!t || excluded(t.document) || t.document.uuid!==row.target) return fallback
   const doc=game.messages.get(row.messageId || row.cardId)
   const ctx=doc?.flags?.pf2e?.context
   const verified=doc?.visible && doc.isContentVisible && doc.isRoll && doc.speaker?.actor===row.actorId &&

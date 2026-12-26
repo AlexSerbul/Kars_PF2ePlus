@@ -198,3 +198,57 @@ test('only the original GM profile can retire the last private combat receipt',a
   g.user.id='two'
   assert.deepEqual(vault().current().actions,{})
 })
+
+test('Ghost excludes the combatant and its aura, preserving normal hidden combatants and undo',async()=>{
+  const flags={'kars-3d-support':{ghost:true}}
+  const x=fixture()
+  x.start();x.t.hidden=true;x.t.flags=flags;await x.end()
+  assert.deepEqual(x.writes,[])
+  assert.deepEqual(x.notices,[])
+  const y=fixture()
+  y.t.hidden=true
+  y.scene.tokens.push({hidden:true,flags,actor:{isOfType:()=>true,items:new Map(),auras:new Map([['a',{slug:'aura-of-despair'}]])}})
+  y.start();await y.end()
+  assert.deepEqual(y.writes,[1])
+  y.t.flags=flags
+  assert.equal(await y.undo(),false)
+  y.t.flags={}
+  assert.equal(await y.undo(),true)
+  const z=fixture()
+  z.store.during=()=>{z.t.flags=flags}
+  z.start();await z.end()
+  assert.deepEqual(z.writes,[])
+})
+
+test('Ghost suspends only PF2e callbacks on that combatant and releases them on restore',async()=>{
+  const {guardTurns}=await import('../ghost.mjs')
+  const log=[]
+  class Turn {
+    constructor(token){this.token=token;this.tokens=[token]}
+    async onStartTurn(){log.push([this.token.id,'start'])}
+    async onEndTurn({round}){log.push([this.token.id,round])}
+  }
+  const a={id:'a',flags:{'kars-3d-support':{ghost:true}}},b={id:'b',hidden:true}
+  const x=new Turn(a),y=new Turn(b)
+  const combatants=[x,y]
+  const handlers={}
+  guardTurns({combats:[{combatants}]},{on:(name,fn)=>handlers[name]=fn})
+  await x.onStartTurn();await y.onStartTurn()
+  await x.onEndTurn({round:1});await y.onEndTurn({round:1})
+  assert.deepEqual(log,[['b','start'],['b',1]])
+  a.flags={}
+  handlers.updateToken(a,{flags:{'kars-3d-support':{ghost:{}}}})
+  assert.equal(x.onStartTurn,Turn.prototype.onStartTurn)
+  await x.onStartTurn();await x.onEndTurn({round:2})
+  assert.deepEqual(log.slice(-2),[['a','start'],['a',2]])
+  a.flags={'kars-3d-support':{ghost:true}}
+  handlers.updateToken(a,{flags:a.flags})
+  const z=new Turn(a)
+  handlers.createCombatant(z)
+  await z.onStartTurn();await x.onStartTurn()
+  assert.equal(log.length,4)
+  const external=x.onStartTurn=()=>true
+  a.flags={}
+  handlers.updateToken(a,{flags:{'kars-3d-support':{'-=ghost':null}}})
+  assert.equal(x.onStartTurn,external)
+})

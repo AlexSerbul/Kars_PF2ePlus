@@ -1,3 +1,4 @@
+import {ghost} from './ghost.mjs'
 import {immune} from './fear-policy.mjs'
 import {moduleId,createVault} from './vault.mjs'
 import {turnConflicts} from './compatibility.mjs'
@@ -48,12 +49,12 @@ export function reduction(actor,participants){
 }
 
 const safe=(c,b)=>b?.started&&c?.actor&&b.combatants.get(c.id)===c&&!c.defeated&&!c.isDefeated&&!c.isGroup&&
-  c.tokens?.length===1&&c.tokens[0].actor?.uuid===c.actor.uuid&&c.tokens[0].parent===b.scene
+  c.tokens?.length===1&&!ghost(c.tokens[0])&&c.tokens[0].actor?.uuid===c.actor.uuid&&c.tokens[0].parent===b.scene
 const key=(b,c)=>JSON.stringify([b.id,c.id])
 const identity=(c,b)=>[b.scene?.id,c.tokens[0].uuid,c.actor.uuid].join('|')
 function peers(c,b){
   const actors=new Set([c.actor])
-  for(const t of values(b.scene.tokens))if(t.actor?.isOfType?.('creature'))actors.add(t.actor)
+  for(const t of values(b.scene.tokens))if(!ghost(t)&&t.actor?.isOfType?.('creature'))actors.add(t.actor)
   return [...actors]
 }
 
@@ -84,7 +85,7 @@ export function turns(g,notice,store=createVault(g,()=>{},null,'turnGeneration',
     const id=key(b,c),initial=starts.get(id),round=c.flags?.pf2e?.roundOfLastTurnEnd
     if(initial&&initial.round!==round)return
     starts.delete(id)
-    if(!all(c.actor).length||!g.settings.get(moduleId,'reduceFrightened'))return
+    if(c.tokens?.some(ghost)||!all(c.actor).length||!g.settings.get(moduleId,'reduceFrightened'))return
     const old=status(id)
     if(!Number.isSafeInteger(round)||old?.round>=round)return
     if(!initial||!active(c,b)||initial.identity!==identity(c,b)||initial.count!==1||
