@@ -24,7 +24,7 @@ function token(id='a') {
   }}
 }
 
-test('native statistics, alliances, concealment, statuses and reaction eligibility', () => {
+test('native statistics, alliances, concealment, statuses and reaction eligibility', ctx => {
   const t=token(),u=token('b')
   assert.ok(a.mobile(t)&&a.creature(t)&&a.character(t)&&!a.mobile(null))
   assert.equal(a.speed(null,'fly'),0)
@@ -40,6 +40,10 @@ test('native statistics, alliances, concealment, statuses and reaction eligibili
   assert.ok(a.ally(t,u))
   u.actor.alliance='opposition'
   assert.ok(a.enemy(t,u))
+  globalThis.canvas={ready:true,scene:t.document.parent}
+  t.document.parent.id='here'
+  globalThis.game={combat:{started:true,active:true,scene:t.document.parent}}
+  ctx.after(()=>{delete globalThis.canvas;delete globalThis.game})
   assert.ok(a.reactive(t))
   t.actor.canAttack=false
   assert.ok(!a.reactive(t))
@@ -57,13 +61,53 @@ test('movement policy, action debit, reaction and turn recovery are pure', () =>
   assert.equal(a.limit('stride',25),25)
   assert.equal(a.limit('fly',25,35),35)
   assert.deepEqual([a.rate('fly',true,false),a.rate('fly',false,true),a.rate('stride',true,false)],[2,0.5,1])
-  assert.ok(!a.repeatable('step')&&!a.provokes('step')&&a.provokes('stride'))
+  assert.ok(!a.repeatable('step')&&!a.provokes('step')&&!a.provokes('stride'))
   const fresh=a.budget(null,'1')
   const spent=a.changeBudget(fresh,-1,true)
   assert.deepEqual(spent,{turn:'1',actions:2,reaction:false})
   assert.equal(a.budget(spent,'1'),spent)
   assert.deepEqual(a.budget(spent,'2'),{...fresh,turn:'2'})
   assert.equal(a.changeBudget(fresh,1).actions,3)
+})
+
+test('reaction checks follow the live encounter and stop on end, deletion and scene changes', t => {
+  const guard = token()
+  const scene = guard.document.parent = {id:'here'}
+  const away = {id:'elsewhere'}
+  const game = globalThis.game = {}
+  const canvas = globalThis.canvas = {ready:true, scene}
+  t.after(() => {delete globalThis.game; delete globalThis.canvas})
+  const battle = {active:true, started:true, isActive:true, scene, turns:[{sceneId:scene.id}]}
+  const check = expected => {
+    assert.equal(a.reactive(guard),expected)
+    assert.equal(a.provokes('stride'),expected)
+    assert.equal(a.provokes('fly'),expected)
+    assert.equal(a.provokes('step'),false)
+    assert.equal(a.reach(guard),10)
+  }
+  check(false)
+  for(const change of [{started:false},{active:false},{isActive:false},{scene:away},
+    {scene:null,turns:[]},{scene:null,turns:[{sceneId:away.id}]},
+    {scene:null,_source:{scene:away.id}}]){
+    game.combat=battle
+    check(true)
+    game.combat={...battle,...change}
+    check(false)
+  }
+  game.combat={...battle,scene:null}
+  check(true)
+  canvas.scene=away
+  check(false)
+  canvas.scene=scene
+  canvas.ready=false
+  check(false)
+  canvas.ready=true
+  check(true)
+  guard.document.parent=away
+  assert.equal(a.reactive(guard),false)
+  guard.document.parent=scene
+  game.combat=null
+  check(false)
 })
 
 test('delegates native eligibility with tolerance once and restores only owned overrides', () => {

@@ -176,6 +176,18 @@ function attach(t, {body, allowed, clear, center, distance, flankGeometry, toler
   return restore
 }
 
+// The tracker can show a different encounter. Resolve at each query so an
+// ended, switched or detached combat cannot leave a cached threat behind.
+function activeEncounter() {
+  const board = globalThis.canvas, combat = globalThis.game?.combat
+  if (!board?.ready || !board.scene?.id || !combat?.started || !combat.active || combat.isActive === false) return false
+  const id = board.scene.id
+  const bound = combat.scene?.id ?? combat._source?.scene
+  if (bound != null) return bound === id
+  // Foundry permits encounters unlinked to a scene.
+  return combat.turns?.some(turn => (turn.sceneId ?? turn.token?.parent?.id) === id) === true
+}
+
 export const adapter = Object.freeze({
   attach, maxActions: 3, reactionLabel: 'Reactive Strike',
   templateSelector: '[data-action="spell-template"]',
@@ -198,8 +210,9 @@ export const adapter = Object.freeze({
   canAttack: t => t.actor.canAttack,
   canAct: t => !!t.actor.canAct,
   native: (fn, self, ...args) => Reflect.apply(fn, self, args),
-  reactive: t => t.actor.canAttack && t.actor.items.some(i => ['reactive-strike', 'attack-of-opportunity'].includes(i.slug)),
-  provokes: mode => mode !== 'step',
+  reactive: t => activeEncounter() && t?.document?.parent === globalThis.canvas.scene && !!t.actor?.canAttack &&
+    t.actor.items.some(i => ['reactive-strike', 'attack-of-opportunity'].includes(i.slug)),
+  provokes: mode => mode !== 'step' && activeEncounter(),
   triggerFeet: 5,
   speed: (t, mode) => t?.actor?.system.movement?.speeds?.[mode === 'fly' ? 'fly' : 'land']?.value ?? 0,
   rate: (mode, ascending, verticalDescent) => mode !== 'fly' ? 1 : ascending ? 2 : verticalDescent ? 0.5 : 1,

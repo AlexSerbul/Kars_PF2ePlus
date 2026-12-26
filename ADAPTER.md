@@ -51,3 +51,9 @@ The HUD reads active PF2e conditions, including in-memory grants. A grant follow
 Live public PF2e attack rolls use the optional synchronous `api.faceTarget(source, target)` with current placeables on each client. The source and target come from the native message. A hidden, secret, missing or inconsistent pair is skipped. Support checks local 3D eligibility and animates the shortest turn. The event manager does not replay the turn on reconnect, edits or rerolls. No extra socket message or rotation write is made.
 
 3D token pair ranges use the nearest whole foot after measuring the complete gap. A tie rounds up, with a billionth of a foot of tolerance for floating-point error. Tiny tokens retain their native measurement before rounding. Detaching restores the native method. Path lengths, point measurements and shape boundaries remain precise.
+
+## Combat guides in 0.1.9
+
+The reaction provider checks the current encounter on each query. It must be active, started and on the viewed scene. An encounter without a linked scene must have a turn on the viewed scene. An inactive encounter open in the tracker does not qualify. Step still avoids movement triggers.
+
+Support draws and removes reach rings and warnings. Update Support alongside Plus for the visual change. Native attack reach, flanking, distance and the PF2e sheets remain available outside combat.
