@@ -56,6 +56,30 @@ Use a separate GM-local callback with `const off = events.music.onPrivateRoll(fn
 
 Keep this callback local to the GM. A consumer may use the signal to shape a later public cue. Never forward its arrival or timing to players or use it to trigger a public write.
 
+### Optional current difficulty in Plus 0.1.12
+
+Use `events.music.version === 1` and check both methods. Plus 0.1.11 supports encounter transitions and private rolls without these methods.
+
+```js
+const music = events?.music
+if (music?.version === 1 && typeof music.difficulty === 'function' &&
+    typeof music.onDifficulty === 'function') {
+  const unsubscribe = music.onDifficulty(applyLocalDifficulty)
+  applyLocalDifficulty(music.difficulty())
+  // Re-read on re-arming or reconnect. Call unsubscribe() on teardown.
+}
+```
+
+Only the connected active GM can receive a frozen `{version:1,type:'combat',tier}`. The tier is `trivial`, `low`, `moderate`, `severe`, `extreme` or `unknown`. The last value means a public fight is underway but a reliable rating is unavailable, including when a side has no remaining participants. It conveys no outcome.
+
+A null result means there is no safe current snapshot. Clear the automatic difficulty contribution. Never infer victory, defeat or a new track from null. A suspended or private fight may still be underway. An absent API means the caller can continue using the existing event streams.
+
+The active table scene controls selection, independent of the GM's viewed scene. Every combatant, placement, group and troop member must pass the same visibility checks as encounter cues. Even one hidden or ghosted row blocks the whole rating. No identity, budget, XP, HP, turn or cause is sent. Keep the rating local to the GM. Do not put it into public playback state.
+
+Plus uses PF2e's own GM XP calculator on the remaining roster. It counts each actor once, excludes defeated and dead actors, uses participating party characters other than minions and eidolons, and passes opposition character and NPC levels, simple or complex hazards and the current Proficiency Without Level setting. The system's static encounter budget can differ because it includes defeated actors and can fall back to party members outside the encounter. This is a difficulty estimate only. It does not classify victory or estimate injury severity.
+
+`onDifficulty(fn)` returns an unsubscribe function. It does not replay on registration. Changes are coalesced in a microtask and compared by value, including a return to null. Startup and reconnect do not replay combat starts. Read on demand on Start, including mid-fight. The consumer needs no combat hooks or polling.
+
 ## Authority and delivery
 
 One listener per native create, update and delete Chat hook. The local message collection supplies authoritative documents. Repeated hooks for the same state and stale document references are discarded. Ready and socket reconnect rebuild current state silently from the local collection. No polling, custom socket emissions, frame hooks or document writes. A full reload rehydrates whatever Foundry restores. Transitions missed while offline are not replayed as fresh cues. This is local idempotence, without a distributed transaction guarantee across simultaneous GM changes. No GM is needed to inspect one's own permitted records.

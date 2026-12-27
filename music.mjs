@@ -1,3 +1,4 @@
+import {difficultySource} from './difficulty.mjs'
 import {ghost} from './ghost.mjs'
 
 const blind = Object.freeze({version:1, type:'blind-roll'})
@@ -42,8 +43,11 @@ function publicScene(game, combat) {
 
 export function musicCues(game, current, deliver, subscribe, visible) {
   const listeners = new Set(), privateRolls = new Set(), seen = new WeakSet()
+  const threat = difficultySource(game,()=>ready && active(),publicScene,deliver,subscribe)
   const api = Object.freeze({
     version:1,
+    difficulty:threat.difficulty,
+    onDifficulty:threat.onDifficulty,
     subscribe:fn => subscribe(listeners,fn),
     onPrivateRoll:fn => subscribe(privateRolls,fn)
   })
@@ -74,6 +78,7 @@ export function musicCues(game, current, deliver, subscribe, visible) {
   function reset() {
     states = new WeakMap()
     ready = false
+    threat.refresh()
   }
   function sync() {
     reset()
@@ -83,6 +88,8 @@ export function musicCues(game, current, deliver, subscribe, visible) {
   }
   function observe(combat, op, change) {
     if (!ready || !current() || !combat?.id) return
+    if (op !== 'sync' && (op !== 'update' || !change ||
+        Object.keys(change).some(k=>!['turn','initiative'].includes(k)))) threat.refresh()
     const before = states.get(combat)
     const deleted = op === 'delete'
     const live = game.combats?.get(combat.id)
@@ -109,6 +116,6 @@ export function musicCues(game, current, deliver, subscribe, visible) {
       if (listeners.has(fn)) deliver(fn,started ? start : end)
     }
   }
-  function stop() { reset(); listeners.clear(); privateRolls.clear() }
-  return {api,observe,sync,reset,stop,preparePrivate}
+  function stop() { threat.stop(); reset(); listeners.clear(); privateRolls.clear() }
+  return {api,observe,sync,reset,stop,preparePrivate,refreshDifficulty:threat.refresh}
 }

@@ -147,5 +147,6 @@ export function createEvents(game, onPublicAttack) {
     for (const bag of [records, listeners, cues, readers]) bag.clear()
   }
   function sync() { indexChat(); music.sync() }
-  return {api, observe, sync, stop, observeCombat:music.observe, resetMusic:music.reset, syncMusic:music.sync}
+  return {api, observe, sync, stop, observeCombat:music.observe, resetMusic:music.reset, syncMusic:music.sync,
+    refreshDifficulty:music.refreshDifficulty}
 }

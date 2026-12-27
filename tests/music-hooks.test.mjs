@@ -37,7 +37,16 @@ test('Plus alone binds post-commit Combat hooks exactly once, with no pre-commit
   }
   createRoll(blind)
   emit(hooks,'createChatMessage',blind)
-  const results=[]
+  const results=[],changes=[]
+  const music=plus.api.events.music
+  const stopDifficulty=music.onDifficulty(value=>changes.push(value?.tier??null))
+  assert.equal(music.difficulty(),null)
+  g.pf2e={gm:{calculateXP:(_level,_size,enemies)=>({rating:enemies.length===1?'low':'severe'})},
+    settings:{variants:{pwol:{enabled:false}}}}
+  c.combatants[0].actor={type:'character',alliance:'party',level:4}
+  const opponent=()=>({hidden:false,actor:{type:'npc',alliance:'opposition',level:5},
+    token:{parent:scene,hidden:false,disposition:-1}})
+  c.combatants.push(opponent())
   const off=plus.api.events.music.subscribe(cue=>results.push(cue.type))
   g.combats.set(c.id,c)
   emit(hooks,'createCombat',c,{})
@@ -46,8 +55,23 @@ test('Plus alone binds post-commit Combat hooks exactly once, with no pre-commit
   c.round=1
   emit(hooks,'updateCombat',c,{round:1})
   emit(hooks,'updateCombat',c,{round:1})
+  await Promise.resolve()
+  assert.deepEqual(changes,['low'])
+  const extra=opponent()
+  c.combatants.push(extra)
+  emit(hooks,'createCombatant',extra)
+  emit(hooks,'updateCombatant',extra,{defeated:false})
+  await Promise.resolve()
+  assert.deepEqual(changes,['low','severe'])
+  extra.defeated=true
+  emit(hooks,'updateCombatant',extra,{defeated:true})
+  await Promise.resolve()
+  assert.deepEqual(changes,['low','severe','low'])
   g.socket.connected=false
   emit(sockets,'disconnect')
+  await Promise.resolve()
+  assert.equal(music.difficulty(),null)
+  assert.equal(changes.at(-1),null)
   createRoll({...blind,id:'offline'})
   c.round=0
   emit(hooks,'updateCombat',c,{round:0})
@@ -57,11 +81,15 @@ test('Plus alone binds post-commit Combat hooks exactly once, with no pre-commit
   emit(sockets,'connect')
   emit(hooks,'createChatMessage',blind)
   emit(hooks,'updateCombat',c,{round:1})
+  await Promise.resolve()
+  assert.deepEqual(changes,['low','severe','low',null,'low'])
   assert.deepEqual(results,['combat-start'])
   g.combats.delete(c.id)
   emit(hooks,'deleteCombat',c)
   emit(hooks,'deleteCombat',c)
   assert.deepEqual(results,['combat-start','combat-end'])
+  await Promise.resolve()
+  assert.equal(changes.at(-1),null)
   g.user.isActiveGM=false
   g.user.isGM=false
   createRoll({...blind,id:'player'})
@@ -73,5 +101,9 @@ test('Plus alone binds post-commit Combat hooks exactly once, with no pre-commit
   c.round=1
   emit(hooks,'updateCombat',c,{round:1})
   assert.deepEqual(results,['combat-start','combat-end'])
+  await Promise.resolve()
+  assert.equal(music.difficulty(),null)
+  assert.deepEqual(changes,['low','severe','low',null,'low',null])
+  stopDifficulty()
   off()
 })
