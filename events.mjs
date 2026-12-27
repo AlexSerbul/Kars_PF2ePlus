@@ -72,7 +72,7 @@ export function createEvents(game, onPublicAttack) {
     return Object.freeze({version: 1, messageId: id, kind, state, key})
   }
 
-  function observe(doc, operation) {
+  function observe(doc, operation, authorId) {
     if (!current() || !doc?.id) return
     const id = doc.id
     const existing = game.messages.get(id)
@@ -88,20 +88,21 @@ export function createEvents(game, onPublicAttack) {
       }
       return
     }
-    const emitPrivate = music.preparePrivate(doc,operation === 'create' && !before)
+    const blind = doc.blind === true
+    const emitMusic = music.prepareChat(doc,operation === 'create' && !before,authorId)
     const event = project(id)
     if (!event) { records.delete(id); return }
     if (before?.key === event.key) return
     records.set(id, event)
     if (operation === 'sync') return
     for (const fn of [...listeners]) if (visible(doc, game.user)) deliver(fn, event)
-    if (emitPrivate) return emitPrivate()
     if (operation !== 'create' || before || !rolls.has(event.kind) || !doc.isRoll ||
-        doc.blind || doc.whisper.length || doc.flags?.pf2e?.context?.options?.includes?.('secret')) return
+        blind || doc.blind || doc.whisper.length || doc.flags?.pf2e?.context?.options?.includes?.('secret')) return emitMusic?.()
     if (event.kind === 'attack' && onPublicAttack && visible(doc, game.user)) deliver(onPublicAttack, doc)
     for (const fn of [...cues]) {
       if (game.user?.isActiveGM && visible(doc, game.user)) deliver(fn, activity)
     }
+    emitMusic?.()
   }
 
   function indexChat() {
@@ -148,5 +149,5 @@ export function createEvents(game, onPublicAttack) {
   }
   function sync() { indexChat(); music.sync() }
   return {api, observe, sync, stop, observeCombat:music.observe, resetMusic:music.reset, syncMusic:music.sync,
-    refreshDifficulty:music.refreshDifficulty}
+    observeHealth:music.observeHealth,refreshDifficulty:music.refreshDifficulty}
 }

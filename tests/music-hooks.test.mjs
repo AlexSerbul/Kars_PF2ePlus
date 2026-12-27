@@ -1,3 +1,4 @@
+import {simulation} from './moment-fixture.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -27,6 +28,20 @@ test('Plus alone binds post-commit Combat hooks exactly once, with no pre-commit
     assert.equal(hooks.get(k).length,k==='updateCombat'?1:2)
   }
   assert.equal(hooks.has('combatStart'),false)
+  const mock=simulation(), prior=g.scenes.active, moments=[]
+  g.scenes.active=mock.game.scenes.active
+  g.pf2e={settings:{metagame:{results:true}}}
+  const unlisten=plus.api.events.music.onMoment(c=>moments.push(c.type))
+  const receipt=mock.receipt(60),crit=mock.check(3),recovery=mock.check(2,true)
+  emit(hooks,'updateActor',mock.token.actor,{system:{attributes:{hp:{value:40}}}},{damageTaken:60},g.user.id)
+  for(const doc of [receipt,crit,recovery]){
+    g.messages.set(doc.id,doc)
+    emit(hooks,'createChatMessage',doc,{},g.user.id)
+    emit(hooks,'createChatMessage',doc,{},g.user.id)
+  }
+  assert.deepEqual(moments,['damage','critical-success','recovery-check'])
+  unlisten()
+  g.scenes.active=prior
   const privateCues=[]
   const stopBlind=plus.api.events.music.onPrivateRoll(c=>privateCues.push(c))
   const blind={visible:true,isContentVisible:true,whisper:['gm'],id:'blind',blind:true,isRoll:true}

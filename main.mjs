@@ -95,7 +95,10 @@ Hooks.once('init', () => {
       if (changed && ghost(doc)) dismissPanels(doc)
       if (changed || ['hidden','actorId','actorLink','name'].some(k=>k in change)) invalidate()
     })
-    Hooks.on('updateActor',(_doc,change) => {if ('ownership' in change) invalidate()})
+    Hooks.on('updateActor',(doc,change,options,userId) => {
+      manager.observeHealth(doc,change,options,userId)
+      if ('ownership' in change) invalidate()
+    })
     Hooks.on('canvasTearDown',()=>{dismissPanels();cards.clearNotes()})
     Hooks.on('userConnected',()=>{if (!game.user.isActiveGM) dismissPanels()})
     game.socket?.on?.('disconnect',()=>{dismissPanels(); cards.clearNotes(); invalidate()})
@@ -108,7 +111,7 @@ Hooks.once('init', () => {
     Hooks.on('moveToken',(doc,move) => stealth.moved(doc,move).catch(() =>
       ui.notifications.warn('Sneak movement needs GM review.')))
     for (const op of ['create', 'update', 'delete']) {
-      Hooks.on(op + 'ChatMessage', doc => manager.observe(doc, op))
+      Hooks.on(op + 'ChatMessage', (doc,_options,userId) => manager.observe(doc, op, userId))
     }
     Hooks.on('updateUser', user => { if (user.id === game.user.id) {dismissPanels(); manager.sync(); invalidate()} })
     game.socket?.io?.on('reconnect', () => {manager.sync(); mask.invalidate(); invalidate()})

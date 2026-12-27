@@ -80,6 +80,20 @@ Plus uses PF2e's own GM XP calculator on the remaining roster. It counts each ac
 
 `onDifficulty(fn)` returns an unsubscribe function. It does not replay on registration. Changes are coalesced in a microtask and compared by value, including a return to null. Startup and reconnect do not replay combat starts. Read on demand on Start, including mid-fight. The consumer needs no combat hooks or polling.
 
+### Optional public moments in Plus 0.1.13
+
+Feature-detect `events.music?.onMoment`. Call `const off = events.music.onMoment(fn)` and call `off()` when disarming. The callback receives a frozen `{version:1,type}` on the connected active GM only. Nothing replays on subscription or reconnect. No actor, target, roll, HP or message data is sent. Keep these signals local. For a public check, the existing generic roll callback runs first. Consumers should merge these accents.
+
+| Type | Evidence |
+|---|---|
+| damage, healing | A public PF2e application receipt matches a recent post-update on the same actor and author. Each direction accumulates separately per creature in a combat round or the last 15 seconds outside combat. Reaching at least half maximum HP consumes that bucket. Only actual HP counts. |
+| critical-success, critical-failure | A native evaluated public check shows the final degree to players. The degree in the roll, context and public result markup agrees. Rerolls are excluded. |
+| recovery-check | A public native dying recovery flat check of any degree. This takes precedence over a critical on the same card. It makes no claim about survival or a condition change. |
+
+Only unambiguous public placements on the active scene qualify. A hidden or mixed encounter suppresses moments. Blind checks retain their separate private callback. Historical cards, edits, raw damage rolls, manual HP edits alone, temp HP, stamina and shield damage cannot trigger a health accent. A reverted or deleted receipt drops out of a pending sum. A cue already delivered cannot be withdrawn.
+
+This is best effort. The matching actor update must arrive before its receipt within five seconds. A later HP change supersedes an unmatched update. Unavailable speaker or source evidence, modified result markup and missing system metadata can suppress a cue. Each pending bucket retains up to 256 matching receipts in memory. The module relies on the current Foundry documents and originating user of the document hooks. These signals provide no authority for rules or document writes.
+
 ## Authority and delivery
 
 One listener per native create, update and delete Chat hook. The local message collection supplies authoritative documents. Repeated hooks for the same state and stale document references are discarded. Ready and socket reconnect rebuild current state silently from the local collection. No polling, custom socket emissions, frame hooks or document writes. A full reload rehydrates whatever Foundry restores. Transitions missed while offline are not replayed as fresh cues. This is local idempotence, without a distributed transaction guarantee across simultaneous GM changes. No GM is needed to inspect one's own permitted records.

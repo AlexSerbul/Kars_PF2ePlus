@@ -1,3 +1,4 @@
+import {moments} from './moments.mjs'
 import {difficultySource} from './difficulty.mjs'
 import {ghost} from './ghost.mjs'
 
@@ -44,7 +45,9 @@ function publicScene(game, combat) {
 export function musicCues(game, current, deliver, subscribe, visible) {
   const listeners = new Set(), privateRolls = new Set(), seen = new WeakSet()
   const threat = difficultySource(game,()=>ready && active(),publicScene,deliver,subscribe)
+  const accents=moments(game,()=>ready&&active(),publicScene,publicToken,visible,subscribe,deliver)
   const api = Object.freeze({
+    onMoment:accents.onMoment,
     version:1,
     difficulty:threat.difficulty,
     onDifficulty:threat.onDifficulty,
@@ -57,10 +60,12 @@ export function musicCues(game, current, deliver, subscribe, visible) {
 
   // Even an inaccessible or disconnected first sighting consumes freshness.
   // Keep only weak references, never a log of private message IDs or contents.
-  function preparePrivate(doc, fresh) {
+  function prepareChat(doc, fresh, authorId) {
     if (seen.has(doc)) return
     seen.add(doc)
-    if (!fresh || doc.blind !== true || !privateRolls.size) return
+    if (!fresh) return
+    if (doc.blind !== true) return accents.prepare(doc,authorId)
+    if (!privateRolls.size) return
     const user = game.user
     const allowed = () => ready && active() && game.user === user &&
       game.messages.get(doc.id) === doc && doc.blind === true &&
@@ -76,6 +81,7 @@ export function musicCues(game, current, deliver, subscribe, visible) {
   }
 
   function reset() {
+    accents.reset()
     states = new WeakMap()
     ready = false
     threat.refresh()
@@ -94,6 +100,7 @@ export function musicCues(game, current, deliver, subscribe, visible) {
     const deleted = op === 'delete'
     const live = game.combats?.get(combat.id)
     if (deleted ? live || !before : live !== combat) return
+    if (op!=='sync' && (deleted||change?.round!=null||change?.active!=null)) accents.boundary(combat)
     const started = !deleted && combat.round > 0
     if (deleted) states.delete(combat)
     else {
@@ -116,6 +123,6 @@ export function musicCues(game, current, deliver, subscribe, visible) {
       if (listeners.has(fn)) deliver(fn,started ? start : end)
     }
   }
-  function stop() { threat.stop(); reset(); listeners.clear(); privateRolls.clear() }
-  return {api,observe,sync,reset,stop,preparePrivate,refreshDifficulty:threat.refresh}
+  function stop() { accents.stop(); threat.stop(); reset(); listeners.clear(); privateRolls.clear() }
+  return {api,observe,sync,reset,stop,prepareChat,observeHealth:accents.health,refreshDifficulty:threat.refresh}
 }

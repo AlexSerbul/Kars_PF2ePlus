@@ -1,4 +1,4 @@
-# Kars PF2e Plus · 0.1.12
+# Kars PF2e Plus · 0.1.13
 
 For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Kars 3D Support is optional.
 
@@ -6,11 +6,13 @@ Use a dedicated GM browser profile. This prototype keeps private data in the ori
 
 With the disposable instance stopped, back up its world and prior module folders outside Data. Extract the test archives into Data/modules, enable both modules in a PF2e world and reload. For standalone testing enable Plus alone. To roll back, stop the instance and restore the previous world and module folders.
 
-## Music Director in 0.1.12
+## Music Director in 0.1.13
 
 Use the [Foundry manifest](https://github.com/AlexSerbul/Kars_PF2ePlus/releases/latest/download/module.json) to install or update Plus in Setup. Enable Plus and the optional [Music Director](https://github.com/AlexSerbul/Kars_MusicDirector/releases/latest) in a PF2e test world and reload. The active GM starts music in Playlists. Listeners may need to click in Foundry to enable audio.
 
-- With Music Director 0.1.3, keep automatic adjustments enabled. Start a public fight with four level 5 party characters and a level 7 hostile NPC. Add a second level 5 hostile NPC, then mark that reinforcement defeated. With standard proficiency rules, [current difficulty](API.md#optional-current-difficulty-in-plus-0112) should move from moderate to severe and back. Try starting music mid-fight, too.
+- With Music Director 0.1.4, switch **Events on**. Apply three public hits worth 20% of the same creature's maximum HP each in one combat round. The third hit should produce an accent. Apply healing worth at least 50% of maximum HP to hear a separate response. Outside combat, each direction uses a rolling 15 seconds.
+- Try a public critical success, critical failure and dying recovery check. The [five optional cues](API.md#optional-public-moments-in-plus-0113) carry no names, HP or roll totals. The recovery accent represents the check itself. Raw damage rolls and manual HP changes alone do not count.
+- To check difficulty, keep automatic adjustments enabled. Start a public fight with four level 5 party characters and a level 7 hostile NPC. Add a second level 5 hostile NPC, then mark that reinforcement defeated. With standard proficiency rules, [current difficulty](API.md#optional-current-difficulty-in-plus-0112) should move from moderate to severe and back. Try starting music mid-fight, too.
 - The active GM receives the rating locally. The music can suggest changing danger. Plus shares no actor names, levels or XP with listeners. If PF2e cannot rate a public encounter, the local rating is unknown. No victory or defeat is inferred.
 - Begin and end an active encounter on the active scene with all participants publicly visible. A hidden, secret, ghosted or missing placement suppresses the transition. An already running encounter does not replay its start after reload.
 - Try a blind GM roll and then a public check within 30 seconds. Music Director can increase the strength of the later accent. Listeners may infer extra activity. The blind roll itself triggers no shared update, and Plus sends no private details to other clients.
