@@ -12,6 +12,7 @@ import {decisions} from './decisions.mjs'
 import {createStealth} from './stealth.mjs'
 import {requestCover} from './cover.mjs'
 import {adapter as base} from './adapter.mjs'
+import {watchScore} from './score.mjs'
 import {createEvents} from './events.mjs'
 import {watchDifficulty} from './difficulty.mjs'
 import {createReview} from './review.mjs'
@@ -79,6 +80,7 @@ Hooks.once('init', () => {
     if(game.user?.isGM&&read(game,'reportOverlap')&&diagnostics(game).length)
       ui.notifications.warn(tr('overlapReady'))
     manager.sync()
+    watchScore(Hooks,manager.observeScore)
     watchDifficulty(Hooks,manager.refreshDifficulty)
     for (const op of ['create','update','delete']) {
       Hooks.on(op + 'Combat', (doc,change) => manager.observeCombat(doc,op,change))

@@ -1,3 +1,4 @@
+import {scoreSource} from './score.mjs'
 import {moments} from './moments.mjs'
 import {difficultySource} from './difficulty.mjs'
 import {ghost} from './ghost.mjs'
@@ -46,7 +47,9 @@ export function musicCues(game, current, deliver, subscribe, visible) {
   const listeners = new Set(), privateRolls = new Set(), seen = new WeakSet()
   const threat = difficultySource(game,()=>ready && active(),publicScene,deliver,subscribe)
   const accents=moments(game,()=>ready&&active(),publicScene,publicToken,visible,subscribe,deliver)
+  const score=scoreSource(game,()=>ready&&active(),publicScene,publicToken,visible,subscribe,deliver)
   const api = Object.freeze({
+    ...score.api,
     onMoment:accents.onMoment,
     version:1,
     difficulty:threat.difficulty,
@@ -64,7 +67,7 @@ export function musicCues(game, current, deliver, subscribe, visible) {
     if (seen.has(doc)) return
     seen.add(doc)
     if (!fresh) return
-    if (doc.blind !== true) return accents.prepare(doc,authorId)
+    if (doc.blind !== true) return score.prepare(doc,authorId) ?? accents.prepare(doc,authorId)
     if (!privateRolls.size) return
     const user = game.user
     const allowed = () => ready && active() && game.user === user &&
@@ -80,20 +83,23 @@ export function musicCues(game, current, deliver, subscribe, visible) {
     }
   }
 
-  function reset() {
+  function clearBaseline() {
     accents.reset()
     states = new WeakMap()
     ready = false
     threat.refresh()
   }
+  function reset() { clearBaseline(); score.contextChanged() }
   function sync() {
-    reset()
-    if (!current() || !game.socket?.connected) return
-    ready = true
+    clearBaseline()
+    ready = current() && game.socket?.connected === true
+    score.contextChanged()
+    if (!ready) return
     for (const combat of game.combats?.values?.() ?? []) observe(combat,'sync')
   }
   function observe(combat, op, change) {
     if (!ready || !current() || !combat?.id) return
+    score.refresh(op+'Combat',combat,change)
     if (op !== 'sync' && (op !== 'update' || !change ||
         Object.keys(change).some(k=>!['turn','initiative'].includes(k)))) threat.refresh()
     const before = states.get(combat)
@@ -123,6 +129,6 @@ export function musicCues(game, current, deliver, subscribe, visible) {
       if (listeners.has(fn)) deliver(fn,started ? start : end)
     }
   }
-  function stop() { accents.stop(); threat.stop(); reset(); listeners.clear(); privateRolls.clear() }
-  return {api,observe,sync,reset,stop,prepareChat,observeHealth:accents.health,refreshDifficulty:threat.refresh}
+  function stop() { score.stop(); accents.stop(); threat.stop(); reset(); listeners.clear(); privateRolls.clear() }
+  return {api,contextChanged:score.contextChanged,observe,sync,reset,stop,prepareChat,observeHealth:accents.health,refreshDifficulty:threat.refresh}
 }

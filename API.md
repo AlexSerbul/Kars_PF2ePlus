@@ -80,6 +80,22 @@ Plus uses PF2e's own GM XP calculator on the remaining roster. It counts each ac
 
 `onDifficulty(fn)` returns an unsubscribe function. It does not replay on registration. Changes are coalesced in a microtask and compared by value, including a return to null. Startup and reconnect do not replay combat starts. Read on demand on Start, including mid-fight. The consumer needs no combat hooks or polling.
 
+### Optional scene and public event callbacks in Plus 0.1.14
+
+Feature-detect each method. Only the connected active GM receives positive signals. Subscribe once, sample on Start and unsubscribe at teardown.
+
+```js
+const offScene = music.onScene?.(setLocalLocation)
+setLocalLocation(music.scene?.() ?? null)
+const offEvent = music.onEvent?.(accent)
+```
+
+- `scene()` returns null or a frozen `{version:1,type:'scene',label}`. The label is the explicit trimmed navigation label on the active table scene. Missing, blank, overlong or unsafe labels return null. The viewed scene and the underlying scene name are never substitutes. Foundry 14 shows the active navigation label to players even if the inactive scene would be restricted. Treat labels as plain text.
+- `onScene(fn)` emits changes in that value, including null when access or context is lost. Equal labels do not distinguish locations. Keep the local mapping and label on the GM seat.
+- `onEvent(fn)` emits a frozen `{version:1,type}` only on new evidence. A `round` requires a single forward step in an already running public encounter. A `defeat` requires a visible tracker row changing from undefeated to defeated. A `spell` requires a fresh public PF2e cast card with the native cast option, current user, owned speaker and matching spell and spellcasting entry. Informational Send, embedded item spells, secret casts, edits and history are excluded. Cards outside the 30-second freshness window are skipped. No action, spell, token, user, count or round number is included.
+
+Ambiguous, hidden or mixed active encounters suppress these events. They provide local musical cues only. Do not treat them as gameplay authority. Both subscriptions return an unsubscribe function. Neither replays history. Older moment subscribers retain the original event vocabulary.
+
 ### Optional public moments in Plus 0.1.13
 
 Feature-detect `events.music?.onMoment`. Call `const off = events.music.onMoment(fn)` and call `off()` when disarming. The callback receives a frozen `{version:1,type}` on the connected active GM only. Nothing replays on subscription or reconnect. No actor, target, roll, HP or message data is sent. Keep these signals local. For a public check, the existing generic roll callback runs first. Consumers should merge these accents.

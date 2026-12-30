@@ -27,7 +27,7 @@ function fixture() {
 test('music is a separate frozen API, with no identities, outcome, replay or Chat cross-talk',()=>{
   const {m,g,music,combat,round,remove,events,rolls,chat}=fixture()
   assert.ok(Object.isFrozen(music))
-  assert.deepEqual(Object.keys(music).sort(),['difficulty','onDifficulty','onMoment','onPrivateRoll','subscribe','version'])
+  assert.deepEqual(Object.keys(music).sort(),['difficulty','onDifficulty','onEvent','onMoment','onPrivateRoll','onScene','scene','subscribe','version'])
   assert.equal(music.version,1)
   assert.equal(m.api.version,1)
   assert.throws(()=>music.subscribe(null),TypeError)
