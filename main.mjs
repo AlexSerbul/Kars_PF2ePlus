@@ -34,11 +34,14 @@ Hooks.once('init', () => {
       if(read(game,'turnNotices'))ui.notifications.info(tr(key)+' '+before+' → '+after)
     } else ui.notifications.warn(tr(key))
   })
-  configure(game,turn.api)
   let cards
+  configure(game,turn.api,()=>cards?.refreshPortraits())
   const invalidate = id => queueMicrotask(() => cards?.refresh(id))
   const prompts = decisions(game,manager,invalidate)
-  const {adapter:review,mask,store,record,api:detection} = createReview(game,() => provider,base,invalidate)
+  const refreshPortraits=()=>{
+    if(game.settings?.get?.(id,'actorPortraits')===true) cards?.refreshPortraits()
+  }
+  const {adapter:review,mask,store,record,api:detection} = createReview(game,() => provider,base,invalidate,refreshPortraits)
   const cover = (from,to) => game.user.isGM || adapter.identifiable(from,to) ? requestCover(provider,from,to) : null
   const stealth = createStealth(game,detection,store,base,cover,id => manager.observe(game.messages.get(id),'update'),record)
   const fearPanel=fearUI(()=>mod.api.fear)
@@ -83,7 +86,11 @@ Hooks.once('init', () => {
     watchScore(Hooks,manager.observeScore)
     watchDifficulty(Hooks,manager.refreshDifficulty)
     for (const op of ['create','update','delete']) {
-      Hooks.on(op + 'Combat', (doc,change) => manager.observeCombat(doc,op,change))
+      Hooks.on(op + 'Combat', (doc,change) => {
+        if (op!=='update' || change?.active!==undefined) refreshPortraits()
+        return manager.observeCombat(doc,op,change)
+      })
+      Hooks.on(op+'Combatant',refreshPortraits)
     }
     game.socket?.on?.('disconnect',manager.resetMusic)
     game.socket?.on?.('connect',manager.syncMusic)
@@ -95,11 +102,12 @@ Hooks.once('init', () => {
     Hooks.on('updateToken',(doc,change) => {
       const changed = ghostChange(change)
       if (changed && ghost(doc)) dismissPanels(doc)
-      if (changed || ['hidden','actorId','actorLink','name'].some(k=>k in change)) invalidate()
+      if (changed || ['hidden','actorId','actorLink','name','displayName','disposition'].some(k=>k in change)) invalidate()
     })
     Hooks.on('updateActor',(doc,change,options,userId) => {
       manager.observeHealth(doc,change,options,userId)
       if ('ownership' in change) invalidate()
+      else if ('img' in change || 'name' in change || 'prototypeToken' in change) refreshPortraits()
     })
     Hooks.on('canvasTearDown',()=>{dismissPanels();cards.clearNotes()})
     Hooks.on('userConnected',()=>{if (!game.user.isActiveGM) dismissPanels()})
@@ -113,8 +121,12 @@ Hooks.once('init', () => {
     Hooks.on('moveToken',(doc,move) => stealth.moved(doc,move).catch(() =>
       ui.notifications.warn('Sneak movement needs GM review.')))
     for (const op of ['create', 'update', 'delete']) {
-      Hooks.on(op + 'ChatMessage', (doc,_options,userId) => manager.observe(doc, op, userId))
+      Hooks.on(op + 'ChatMessage', (doc,_options,userId) => {
+        if(op!=='create') cards.refreshPortraits(doc.id)
+        return manager.observe(doc, op, userId)
+      })
     }
+    Hooks.on('deleteActor',refreshPortraits)
     Hooks.on('updateUser', user => { if (user.id === game.user.id) {dismissPanels(); manager.sync(); invalidate()} })
     game.socket?.io?.on('reconnect', () => {manager.sync(); mask.invalidate(); invalidate()})
   })

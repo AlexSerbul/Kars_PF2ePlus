@@ -1,4 +1,5 @@
 import {excluded} from './ghost.mjs'
+import {paintPortrait} from './portraits.mjs'
 import {saveNotes,canReviewSpell} from './saves.mjs'
 import {athleticReview,reviewAthletics} from './inspect.mjs'
 import {currentPair, pairKey, states} from './detection.mjs'
@@ -162,6 +163,12 @@ export function chatUI(game,api,store,prompts,fear) {
   const notes=saveNotes(game,api)
   const busy=new WeakSet()
   const decisions=api.events.decisions
+  function canIdentify(actor,token){
+    if(actor.isOwner || !store.head()) return true
+    const target=token?.object
+    return !!target && globalThis.canvas?.tokens?.placeables?.some(t=>
+      t.isOwner && api.adapter.identifiable(t,target))
+  }
   function draw(message,root) {
     root.querySelectorAll('.kpp-card').forEach(node=>node.remove())
     const content=root.querySelector('.message-content')
@@ -212,16 +219,20 @@ export function chatUI(game,api,store,prompts,fear) {
     for (const [ref] of roots) if (!ref.deref() || ref.deref()===root) roots.delete(ref)
     roots.set(new WeakRef(root),message.id)
     draw(message,root)
+    // PF2e prepends its portrait after Foundry fires renderChatMessageHTML.
+    setTimeout(()=>paintPortrait(game,game.messages.get(message.id),root,canIdentify),0)
   }
-  function refresh(id) {
+  function refresh(id,portraitsOnly=false) {
     for (const [ref,key] of roots) {
       const root=ref.deref()
       if (!root) {roots.delete(ref);continue}
       if (id && key!==id) continue
       const message=game.messages.get(key)
+      paintPortrait(game,message,root,canIdentify)
+      if (portraitsOnly) continue
       if (message) draw(message,root)
       else root.querySelectorAll('.kpp-card').forEach(node=>node.remove())
     }
   }
-  return {attach,refresh,clearNotes:notes.clear}
+  return {attach,refresh,refreshPortraits:id=>refresh(id,true),clearNotes:notes.clear}
 }

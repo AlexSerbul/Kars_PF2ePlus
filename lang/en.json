@@ -1,5 +1,7 @@
 {
   "KPP": {
+    "actorPortraits": "Use Actor Portraits in Chat",
+    "actorPortraitsHint": "Show actor portraits in public PF2e Chat headers for everyone. Keep the original image for private messages, masked speakers and missing portraits. Board tokens stay unchanged.",
     "saveReview": "Review my spell saves in Chat",
     "saveReviewHint": "Link public saves to the spell card you choose. Disable Target Helper in Toolbelt to use this control.",
     "mySaves": "My saves for this cast",

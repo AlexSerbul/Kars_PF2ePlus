@@ -147,6 +147,12 @@ test('registered world menus, per-device controls and escaped turn rows',()=>{
   assert.equal(menus.overlaps.restricted,true)
   assert.equal(registered.reduceFrightened.scope,'world')
   assert.equal(registered.attackFacing.scope,'client')
+  const portraits=registered.actorPortraits
+  assert.equal(portraits.type,Boolean)
+  assert.equal(portraits.scope,'world')
+  assert.equal(portraits.restricted,true)
+  assert.equal(portraits.config,true)
+  assert.equal(portraits.default,false)
   const html=renderGroup(g,'encounter',[{id:'secret',round:1,name:'<img src=x>',from:2,to:1}])
   assert.match(html,/data-undo="0"/)
   assert.doesNotMatch(html,/secret|<img/)

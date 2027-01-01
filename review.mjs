@@ -3,9 +3,9 @@ import {createVault} from './vault.mjs'
 import {access} from './access.mjs'
 import {decide, empty, currentPair, states, view, pairKey, nativeState} from './detection.mjs'
 
-export function createReview(game, support, base, invalidate = () => {}) {
+export function createReview(game, support, base, invalidate = () => {}, onAccessChange) {
   const store = createVault(game,() => {mask.changed(); invalidate()},(...args) => mask.stage(...args))
-  const mask = access(game,store,support)
+  const mask = access(game,store,support,onAccessChange)
   function read(a,b) {
     if (!store.active() || !currentPair(globalThis.canvas,a,b)) return null
     const data = store.current()

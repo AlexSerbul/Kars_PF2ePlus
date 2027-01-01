@@ -28,10 +28,13 @@ export function answer(game, store, packet, sender) {
   return {type:'permit', nonce:packet.nonce, generation:packet.generation, bits}
 }
 
-export function access(game, store, support) {
+export function access(game, store, support, onAccessChange) {
   const pending = new Map(), grants = new Map(), receipts = new Map(), subscriptions = new Map()
   let stamp, staged, queued = false
-  const refresh = () => support()?.refresh?.()
+  const refresh = () => {
+    onAccessChange?.()
+    support()?.refresh?.()
+  }
   const display = absence(game,store,refresh)
   let authority
   const snapshot = (gm = game.users?.activeGM?.id) => JSON.stringify([game.world.id,game.user.id,game.user.role,gm,

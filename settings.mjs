@@ -86,7 +86,11 @@ function Menu(g,key,turns){
     }
   }
 }
-export function configure(g,turns){
+export function configure(g,turns,onPortraitChange){
+  g.settings?.register?.(moduleId,'actorPortraits',{
+    name:'KPP.actorPortraits',hint:'KPP.actorPortraitsHint',scope:'world',
+    restricted:true,config:true,type:Boolean,default:false,onChange:onPortraitChange
+  })
   if(!g.settings?.registerMenu||!globalThis.foundry?.applications?.api?.DialogV2)return
   for(const [key,section] of Object.entries(groups)){
     for(const id of section.fields)g.settings.register(moduleId,id,{

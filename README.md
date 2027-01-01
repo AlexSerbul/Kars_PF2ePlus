@@ -1,10 +1,14 @@
-# Kars PF2e Plus · 0.1.14
+# Kars PF2e Plus · 0.1.15
 
 For manual testing in a backed-up world. Requires Foundry generation 14 and Pathfinder Second Edition 8 or newer. Kars 3D Support is optional.
 
 Use a dedicated GM browser profile. This prototype keeps private data in the original GM browser and stores only opaque generation values in Foundry world settings. A missing profile blocks edits and can restrict player visibility. Do not use a shared GM and player profile. See [storage and privacy](DETECTION.md).
 
 With the disposable instance stopped, back up its world and prior module folders outside Data. Extract the test archives into Data/modules, enable both modules in a PF2e world and reload. For standalone testing enable Plus alone. To roll back, stop the instance and restore the previous world and module folders.
+
+## Chat portraits in 0.1.15
+
+The GM can enable **Game Settings → Configure Settings → Kars PF2e Plus → Use Actor Portraits in Chat**. This world setting starts off. It updates existing and new public PF2e speaker images for everyone, including players joining later. Turn it off to restore the original Chat images. Private messages, masked speakers and unavailable portraits keep their native images. This setting leaves board tokens and saved messages untouched.
 
 ## Music Director in 0.1.14
 
